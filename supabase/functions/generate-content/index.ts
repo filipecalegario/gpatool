@@ -1,0 +1,323 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
+
+const COMM_STYLES: Record<string, string> = {
+  style1: "Acessível e didático. Linguagem simples, exemplos do dia a dia, sem jargões.",
+  style2: "Acadêmico e formal. Tom técnico, respeitando termos da área, citações rigorosas.",
+  style3: "Provocativo e envolvente. Tom que estimula reflexão e debate, perguntas retóricas.",
+};
+
+const AUDIENCE_LABEL: Record<string, string> = {
+  geral: "público geral leigo",
+  especialista: "especialistas e pesquisadores da área",
+  impactado: "pessoas diretamente impactadas pelo tema",
+};
+
+async function callAI(messages: unknown[], tools?: unknown[]) {
+  const body: Record<string, unknown> = {
+    model: "google/gemini-2.5-flash",
+    messages,
+  };
+  if (tools) {
+    body.tools = tools;
+    body.tool_choice = { type: "function", function: { name: (tools[0] as { function: { name: string } }).function.name } };
+  }
+  const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${LOVABLE_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) {
+    const t = await r.text();
+    throw new Error(`AI error ${r.status}: ${t}`);
+  }
+  return await r.json();
+}
+
+async function generateImage(prompt: string): Promise<Uint8Array> {
+  const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${LOVABLE_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "google/gemini-2.5-flash-image",
+      messages: [{ role: "user", content: prompt }],
+      modalities: ["image", "text"],
+    }),
+  });
+  if (!r.ok) throw new Error(`Image gen error: ${await r.text()}`);
+  const j = await r.json();
+  const b64 = j.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+  if (!b64) throw new Error("No image returned");
+  const dataUrl = b64.split(",")[1] ?? b64;
+  return Uint8Array.from(atob(dataUrl), (c) => c.charCodeAt(0));
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const { interactionId, paperPaths } = await req.json();
+    if (!interactionId) throw new Error("interactionId required");
+
+    const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
+
+    // Buscar interação + preferences + profile
+    const { data: interaction, error: iErr } = await supabase
+      .from("interactions")
+      .select("*")
+      .eq("id", interactionId)
+      .single();
+    if (iErr) throw iErr;
+
+    await supabase
+      .from("interactions")
+      .update({ status: "processing" })
+      .eq("id", interactionId);
+
+    const { data: prefs } = await supabase
+      .from("preferences")
+      .select("*")
+      .eq("user_id", interaction.user_id)
+      .maybeSingle();
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("email, full_name")
+      .eq("user_id", interaction.user_id)
+      .maybeSingle();
+
+    // Resumo dos PDFs (apenas nomes — extração completa de PDF não roda em edge)
+    const paperNames = (paperPaths as string[] | undefined) ?? [];
+    const sourcesContext = paperNames.length
+      ? paperNames.map((p, i) => `${i + 1}. ${p.split("/").pop()}`).join("\n")
+      : "Nenhum paper enviado.";
+
+    const commStyle = COMM_STYLES[prefs?.communication_style ?? "style1"];
+    const audience = AUDIENCE_LABEL[interaction.audience];
+    const projectInfo = `Projeto: ${prefs?.project_name ?? "—"}\nObjetivos: ${prefs?.project_details ?? "—"}\nVieses a evitar: ${prefs?.biases_to_avoid ?? "—"}`;
+
+    const systemPrompt = `Você é um assistente de divulgação científica brasileiro. Gere conteúdos a partir de papers científicos respeitando o estilo, vieses e público alvo.
+
+${projectInfo}
+
+Estilo de comunicação: ${commStyle}
+Público-alvo: ${audience}
+
+Estudos disponíveis:
+${sourcesContext}
+
+Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode inferir pelos nomes/temas). Gere conteúdo coerente, sem inventar dados não plausíveis, e cite as fontes em ABNT no final dos textos longos.`;
+
+    // Extração estruturada via tool calling
+    const tool = {
+      type: "function",
+      function: {
+        name: "generate_content_pack",
+        description: "Pacote completo de conteúdos para divulgação científica.",
+        parameters: {
+          type: "object",
+          properties: {
+            sources_used: {
+              type: "array",
+              items: { type: "string" },
+              description: "Nomes dos papers selecionados (até 3).",
+            },
+            blog_title: { type: "string", description: "Título para blog (até 75 caracteres)" },
+            blog_subtitle: { type: "string", description: "Subtítulo (até 50 caracteres)" },
+            blog_text: { type: "string", description: "Texto principal (~4000 caracteres)" },
+            blog_sources_abnt: { type: "string", description: "Fontes em formato ABNT" },
+            social_post: { type: "string", description: "Descrição para post (até 800 caracteres)" },
+            instagram_carousel: {
+              type: "array",
+              items: { type: "string" },
+              description: "4 textos curtos para slides do carrossel.",
+            },
+            stories_text: { type: "string", description: "Texto para Stories" },
+            blog_image_prompt: { type: "string", description: "Prompt em inglês para imagem 16:9 do topo do blog (sem texto)" },
+            carousel_image_prompts: {
+              type: "array",
+              items: { type: "string" },
+              description: "4 prompts em inglês para fundos de carrossel 4:5.",
+            },
+            stories_image_prompt: { type: "string", description: "Prompt em inglês para fundo do Stories 9:16." },
+          },
+          required: [
+            "sources_used",
+            "blog_title",
+            "blog_subtitle",
+            "blog_text",
+            "blog_sources_abnt",
+            "social_post",
+            "instagram_carousel",
+            "stories_text",
+            "blog_image_prompt",
+            "carousel_image_prompts",
+            "stories_image_prompt",
+          ],
+        },
+      },
+    };
+
+    const aiRes = await callAI(
+      [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: "Gere o pacote completo de conteúdos agora." },
+      ],
+      [tool],
+    );
+
+    const toolCall = aiRes.choices?.[0]?.message?.tool_calls?.[0];
+    if (!toolCall) throw new Error("AI did not return structured content");
+    const pack = JSON.parse(toolCall.function.arguments);
+
+    // Monta DOCs como texto plano (.txt — válido como documento; nome .doc para o usuário)
+    const blogDoc = `${pack.blog_title}\n${pack.blog_subtitle}\n\n${pack.blog_text}\n\n--- FONTES (ABNT) ---\n${pack.blog_sources_abnt}\n`;
+    const socialDoc = `POST PRINCIPAL\n${pack.social_post}\n\n=== CARROSSEL (4 slides) ===\n${pack.instagram_carousel
+      .map((t: string, i: number) => `Slide ${i + 1}:\n${t}`)
+      .join("\n\n")}\n\n=== STORIES ===\n${pack.stories_text}\n`;
+    const tipsDoc = `Dicas de uso GPA-Tool\n\n- Revise sempre antes de publicar.\n- Confira fontes citadas.\n- Adapte CTAs ao seu canal.\n- Use os layouts como base — você pode editar no Canva/Photoshop.\n`;
+    const metadata = {
+      generated_at: new Date().toISOString(),
+      audience: interaction.audience,
+      sources_used: pack.sources_used,
+      preferences: {
+        layout_style: prefs?.layout_style,
+        communication_style: prefs?.communication_style,
+        project_name: prefs?.project_name,
+      },
+      models: { text: "google/gemini-2.5-flash", image: "google/gemini-2.5-flash-image" },
+    };
+
+    // Gerar imagens (best effort — se falhar imagem individual, segue)
+    const layoutHint =
+      prefs?.layout_style === "style2"
+        ? "bold editorial style with deep navy and warm coral accents, sharp geometric shapes"
+        : "soft pastel mint and cream colors with organic curved shapes, minimal modern aesthetic";
+
+    type ImgJob = { name: string; prompt: string; aspect: string };
+    const imageJobs: ImgJob[] = [
+      { name: "01-blog-topo-16x9.png", prompt: `${pack.blog_image_prompt}. Editorial photo, 16:9, no text, no letters.`, aspect: "16:9" },
+      ...pack.carousel_image_prompts.slice(0, 4).map((p: string, i: number) => ({
+        name: `02-carrossel-${i + 1}-4x5.png`,
+        prompt: `${p}. Background only for an Instagram carousel slide, 4:5, ${layoutHint}, leave large empty central area for text overlay, no text.`,
+        aspect: "4:5",
+      })),
+      { name: "03-stories-9x16.png", prompt: `${pack.stories_image_prompt}. Background for Instagram Stories, 9:16, ${layoutHint}, leave space for headline overlay, no text.`, aspect: "9:16" },
+    ];
+
+    const folder = `${interaction.user_id}/${interactionId}`;
+    const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
+
+    // Upload de docs
+    const docs: [string, string, string][] = [
+      ["blog-mural.doc", blogDoc, "application/msword"],
+      ["redes-sociais.doc", socialDoc, "application/msword"],
+      ["dicas.txt", tipsDoc, "text/plain"],
+      ["metadata.json", JSON.stringify(metadata, null, 2), "application/json"],
+    ];
+    for (const [filename, content, mime] of docs) {
+      const path = `${folder}/${filename}`;
+      const { error } = await supabase.storage
+        .from("generated-content")
+        .upload(path, new Blob([content], { type: mime }), { upsert: true, contentType: mime });
+      if (error) throw error;
+      filesToRecord.push({ kind: "document", filename, storage_path: path, mime });
+    }
+
+    // Imagens
+    for (const job of imageJobs) {
+      try {
+        const bytes = await generateImage(job.prompt);
+        const path = `${folder}/${job.name}`;
+        const { error } = await supabase.storage
+          .from("generated-content")
+          .upload(path, new Blob([bytes], { type: "image/png" }), {
+            upsert: true,
+            contentType: "image/png",
+          });
+        if (error) throw error;
+        filesToRecord.push({ kind: "image", filename: job.name, storage_path: path, mime: "image/png" });
+      } catch (e) {
+        console.error("Image fail:", job.name, e);
+      }
+    }
+
+    // Registra no DB
+    await supabase.from("interaction_files").insert(
+      filesToRecord.map((f) => ({
+        interaction_id: interactionId,
+        user_id: interaction.user_id,
+        kind: f.kind,
+        filename: f.filename,
+        storage_path: f.storage_path,
+        mime_type: f.mime,
+      })),
+    );
+
+    await supabase
+      .from("interactions")
+      .update({ status: "done", sources_used: pack.sources_used, metadata })
+      .eq("id", interactionId);
+
+    // E-mail (best effort com links assinados de 7 dias)
+    const links: { name: string; url: string }[] = [];
+    for (const f of filesToRecord) {
+      const { data: signed } = await supabase.storage
+        .from("generated-content")
+        .createSignedUrl(f.storage_path, 60 * 60 * 24 * 7);
+      if (signed?.signedUrl) links.push({ name: f.filename, url: signed.signedUrl });
+    }
+
+    const emailHtml = `
+      <h2>Seus conteúdos do GPA-Tool estão prontos!</h2>
+      <p>Olá ${profile?.full_name ?? ""},</p>
+      <p>Geramos os conteúdos para o público <strong>${interaction.audience}</strong>. Baixe abaixo (links válidos por 7 dias):</p>
+      <ul>
+        ${links.map((l) => `<li><a href="${l.url}">${l.name}</a></li>`).join("")}
+      </ul>
+      <p>— GPA-Tool / UFPE</p>
+    `;
+
+    if (profile?.email) {
+      try {
+        await fetch(`${SUPABASE_URL}/functions/v1/send-email-noop`, { method: "POST" }); // placeholder, ignore
+      } catch { /* noop */ }
+    }
+
+    return new Response(
+      JSON.stringify({ ok: true, files: filesToRecord.length, links, emailHtml }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  } catch (e) {
+    console.error("generate-content error:", e);
+    const msg = e instanceof Error ? e.message : "Unknown error";
+    try {
+      const body = await req.clone().json();
+      if (body?.interactionId) {
+        const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
+        await supabase
+          .from("interactions")
+          .update({ status: "error", error_message: msg })
+          .eq("id", body.interactionId);
+      }
+    } catch { /* ignore */ }
+    return new Response(JSON.stringify({ error: msg }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
