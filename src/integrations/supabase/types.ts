@@ -14,16 +14,191 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      interaction_files: {
+        Row: {
+          created_at: string
+          filename: string
+          id: string
+          interaction_id: string
+          kind: string
+          mime_type: string | null
+          storage_path: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          filename: string
+          id?: string
+          interaction_id: string
+          kind: string
+          mime_type?: string | null
+          storage_path: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          filename?: string
+          id?: string
+          interaction_id?: string
+          kind?: string
+          mime_type?: string | null
+          storage_path?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interaction_files_interaction_id_fkey"
+            columns: ["interaction_id"]
+            isOneToOne: false
+            referencedRelation: "interactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      interactions: {
+        Row: {
+          audience: string
+          created_at: string
+          error_message: string | null
+          id: string
+          metadata: Json | null
+          sources_used: Json | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          audience: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          metadata?: Json | null
+          sources_used?: Json | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          audience?: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          metadata?: Json | null
+          sources_used?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      preferences: {
+        Row: {
+          biases_to_avoid: string | null
+          brand_logo_path: string | null
+          communication_style: string
+          created_at: string
+          drive_link: string | null
+          id: string
+          layout_style: string
+          onboarded: boolean
+          project_details: string | null
+          project_name: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          biases_to_avoid?: string | null
+          brand_logo_path?: string | null
+          communication_style?: string
+          created_at?: string
+          drive_link?: string | null
+          id?: string
+          layout_style?: string
+          onboarded?: boolean
+          project_details?: string | null
+          project_name?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          biases_to_avoid?: string | null
+          brand_logo_path?: string | null
+          communication_style?: string
+          created_at?: string
+          drive_link?: string | null
+          id?: string
+          layout_style?: string
+          onboarded?: boolean
+          project_details?: string | null
+          project_name?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +325,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const
