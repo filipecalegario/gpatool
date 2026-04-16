@@ -1,0 +1,171 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState, useCallback } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { AppHeader } from "@/components/app-header";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Sparkles, Upload, Loader2, FileText, X } from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/home")({
+  component: Home,
+});
+
+type Audience = "geral" | "especialista" | "impactado";
+
+function Home() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const [audience, setAudience] = useState<Audience>("geral");
+  const [files, setFiles] = useState<File[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!loading && !user) navigate({ to: "/login" });
+  }, [user, loading, navigate]);
+
+  const onDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    const dropped = Array.from(e.dataTransfer.files).filter((f) => f.type === "application/pdf");
+    setFiles((prev) => [...prev, ...dropped]);
+  }, []);
+
+  const onSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? []).filter((f) => f.type === "application/pdf");
+    setFiles((prev) => [...prev, ...selected]);
+  };
+
+  const generate = async () => {
+    if (!user) return;
+    if (files.length === 0) {
+      toast.error("Envie ao menos 1 PDF para gerar o conteúdo.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      // 1) cria interação
+      const { data: interaction, error: iErr } = await supabase
+        .from("interactions")
+        .insert({ user_id: user.id, audience, status: "pending" })
+        .select()
+        .single();
+      if (iErr) throw iErr;
+
+      // 2) sobe PDFs
+      const paperPaths: string[] = [];
+      for (const f of files) {
+        const path = `${user.id}/${interaction.id}/${f.name}`;
+        const { error: upErr } = await supabase.storage.from("papers").upload(path, f);
+        if (upErr) throw upErr;
+        paperPaths.push(path);
+      }
+
+      navigate({ to: "/processing", search: { id: interaction.id, paths: paperPaths.join("|") } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao iniciar geração");
+      setSubmitting(false);
+    }
+  };
+
+  const audiences: { id: Audience; label: string; desc: string }[] = [
+    { id: "geral", label: "Público geral", desc: "Pessoas curiosas, leitura leve" },
+    { id: "especialista", label: "Especialistas", desc: "Profissionais e pesquisadores" },
+    { id: "impactado", label: "Pessoas impactadas", desc: "Quem é diretamente afetado pelo tema" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background">
+      <AppHeader />
+      <main className="mx-auto max-w-3xl px-6 py-12">
+        <h1 className="text-3xl font-semibold tracking-tight">Vamos gerar conteúdo</h1>
+        <p className="mt-2 text-muted-foreground">
+          Selecione o público-alvo, envie os PDFs dos estudos e receba tudo no seu e-mail.
+        </p>
+
+        <Card className="mt-8 p-6">
+          <Label className="text-base">Público-alvo</Label>
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            {audiences.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => setAudience(a.id)}
+                className={`rounded-xl border-2 p-4 text-left transition-all ${
+                  audience === a.id
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/50"
+                }`}
+              >
+                <div className="font-medium">{a.label}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{a.desc}</div>
+              </button>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="mt-4 p-6">
+          <Label className="text-base">PDFs dos estudos</Label>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Arraste seus PDFs aqui (ou clique para selecionar). A IA vai escolher até 3 estudos
+            mais sinérgicos com o seu projeto.
+          </p>
+
+          <label
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={onDrop}
+            className="mt-4 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/40 px-6 py-10 transition-colors hover:border-primary hover:bg-primary/5"
+          >
+            <Upload className="h-8 w-8 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">
+              Arraste PDFs ou <span className="font-medium text-primary">clique aqui</span>
+            </p>
+            <input
+              type="file"
+              accept="application/pdf"
+              multiple
+              className="hidden"
+              onChange={onSelect}
+            />
+          </label>
+
+          {files.length > 0 && (
+            <ul className="mt-4 space-y-2">
+              {files.map((f, i) => (
+                <li
+                  key={i}
+                  className="flex items-center justify-between rounded-lg bg-secondary/50 p-3 text-sm"
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <FileText className="h-4 w-4 shrink-0 text-primary" />
+                    <span className="truncate">{f.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {(f.size / 1024).toFixed(0)} KB
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFiles(files.filter((_, j) => j !== i))}
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Button size="lg" className="mt-6 w-full" onClick={generate} disabled={submitting}>
+          {submitting ? (
+            <Loader2 className="h-5 w-5 animate-spin" />
+          ) : (
+            <Sparkles className="h-5 w-5" />
+          )}
+          Gerar conteúdo
+        </Button>
+      </main>
+    </div>
+  );
+}
