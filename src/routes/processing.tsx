@@ -51,7 +51,13 @@ function Processing() {
         });
         if (error) throw error;
         if (data?.error) throw new Error(data.error);
-        navigate({ to: "/success" });
+        try {
+          sessionStorage.setItem(
+            `gpa-links-${id}`,
+            JSON.stringify(data?.links ?? []),
+          );
+        } catch { /* ignore quota */ }
+        navigate({ to: "/success", search: { id } });
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Erro ao gerar conteúdo");
         navigate({ to: "/home" });
