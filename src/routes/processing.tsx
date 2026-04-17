@@ -20,7 +20,7 @@ const STAGES = [
   "Gerando textos de blog e redes sociais…",
   "Gerando imagens (topo de blog, carrossel e Stories)…",
   "Encaixando textos nos templates de layout…",
-  "Arquivando arquivos e enviando o seu e-mail…",
+  "Arquivando arquivos e preparando os links de download…",
 ];
 
 function Processing() {
