@@ -282,24 +282,8 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       if (signed?.signedUrl) links.push({ name: f.filename, url: signed.signedUrl });
     }
 
-    const emailHtml = `
-      <h2>Seus conteúdos do GPA-Tool estão prontos!</h2>
-      <p>Olá ${profile?.full_name ?? ""},</p>
-      <p>Geramos os conteúdos para o público <strong>${interaction.audience}</strong>. Baixe abaixo (links válidos por 7 dias):</p>
-      <ul>
-        ${links.map((l) => `<li><a href="${l.url}">${l.name}</a></li>`).join("")}
-      </ul>
-      <p>— GPA-Tool / UFPE</p>
-    `;
-
-    if (profile?.email) {
-      try {
-        await fetch(`${SUPABASE_URL}/functions/v1/send-email-noop`, { method: "POST" }); // placeholder, ignore
-      } catch { /* noop */ }
-    }
-
     return new Response(
-      JSON.stringify({ ok: true, files: filesToRecord.length, links, emailHtml }),
+      JSON.stringify({ ok: true, files: filesToRecord.length, links }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (e) {
