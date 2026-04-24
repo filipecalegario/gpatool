@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Mail, Heart } from "lucide-react";
+import { Loader2, Download, Heart } from "lucide-react";
 import { toast } from "sonner";
 import layout1 from "@/assets/layout-style1-preview.jpg";
 import layout2 from "@/assets/layout-style2-preview.jpg";
@@ -28,9 +28,8 @@ function Preferences() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
-  const [resending, setResending] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<string | null>(null);
 
-  const [driveLink, setDriveLink] = useState("");
   const [projectName, setProjectName] = useState("");
   const [projectDetails, setProjectDetails] = useState("");
   const [biases, setBiases] = useState("");
@@ -51,7 +50,6 @@ function Preferences() {
         .eq("user_id", user.id)
         .maybeSingle();
       if (prefs) {
-        setDriveLink(prefs.drive_link ?? "");
         setProjectName(prefs.project_name ?? "");
         setProjectDetails(prefs.project_details ?? "");
         setBiases(prefs.biases_to_avoid ?? "");
@@ -76,7 +74,6 @@ function Preferences() {
         .upsert(
           {
             user_id: user.id,
-            drive_link: driveLink,
             project_name: projectName,
             project_details: projectDetails,
             biases_to_avoid: biases,
@@ -95,18 +92,34 @@ function Preferences() {
     }
   };
 
-  const resend = async (id: string) => {
-    setResending(id);
+  const openDownloads = async (id: string) => {
+    if (!user) return;
+    setDownloading(id);
     try {
-      const { error } = await supabase.functions.invoke("resend-interaction", {
-        body: { interactionId: id },
-      });
-      if (error) throw error;
-      toast.success("E-mail reenviado!");
+      const { data: filesList, error: lErr } = await supabase
+        .from("interaction_files")
+        .select("filename, storage_path")
+        .eq("interaction_id", id)
+        .eq("user_id", user.id);
+      if (lErr) throw lErr;
+      if (!filesList || filesList.length === 0) {
+        toast.error("Nenhum arquivo encontrado para esta interação.");
+        return;
+      }
+      const links: { name: string; url: string }[] = [];
+      for (const f of filesList) {
+        const { data: signed, error: sErr } = await supabase.storage
+          .from("outputs")
+          .createSignedUrl(f.storage_path, 60 * 60 * 24 * 7);
+        if (sErr) throw sErr;
+        if (signed?.signedUrl) links.push({ name: f.filename, url: signed.signedUrl });
+      }
+      sessionStorage.setItem(`gpa-links-${id}`, JSON.stringify(links));
+      navigate({ to: "/success", search: { id } });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Falha ao reenviar");
+      toast.error(err instanceof Error ? err.message : "Falha ao gerar links");
     } finally {
-      setResending(null);
+      setDownloading(null);
     }
   };
 
@@ -124,10 +137,6 @@ function Preferences() {
         <Card className="p-6">
           <h2 className="text-lg font-semibold">Projeto</h2>
           <div className="mt-4 grid gap-4">
-            <div className="space-y-2">
-              <Label>Link da pasta do Drive</Label>
-              <Input value={driveLink} onChange={(e) => setDriveLink(e.target.value)} />
-            </div>
             <div className="space-y-2">
               <Label>Nome do projeto</Label>
               <Input value={projectName} onChange={(e) => setProjectName(e.target.value)} />
@@ -223,15 +232,15 @@ function Preferences() {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={it.status !== "done" || resending === it.id}
-                    onClick={() => resend(it.id)}
+                    disabled={it.status !== "done" || downloading === it.id}
+                    onClick={() => openDownloads(it.id)}
                   >
-                    {resending === it.id ? (
+                    {downloading === it.id ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
                     ) : (
-                      <Mail className="h-3 w-3" />
+                      <Download className="h-3 w-3" />
                     )}
-                    Re-enviar
+                    Baixar arquivos
                   </Button>
                 </li>
               ))}
