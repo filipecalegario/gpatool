@@ -47,7 +47,10 @@ function LoginPage() {
         toast.success("Bem-vindo!");
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Erro inesperado";
+      const raw = err instanceof Error ? err.message : "Erro inesperado";
+      const message = /weak[\s_-]?password|password is.*weak|too weak|easily guessable/i.test(raw)
+        ? "A senha é considerada fraca e fácil de adivinhar, por favor, escolha outra."
+        : raw;
       toast.error(message);
     } finally {
       setSubmitting(false);

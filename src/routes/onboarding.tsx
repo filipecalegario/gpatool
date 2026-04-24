@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, ArrowRight, Loader2, FolderOpen, Lightbulb, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Lightbulb, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import layout1 from "@/assets/layout-style1-preview.jpg";
 import layout2 from "@/assets/layout-style2-preview.jpg";
@@ -17,13 +17,14 @@ export const Route = createFileRoute("/onboarding")({
   component: Onboarding,
 });
 
+const TOTAL_STEPS = 3;
+
 function Onboarding() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
 
-  const [driveLink, setDriveLink] = useState("");
   const [projectName, setProjectName] = useState("");
   const [projectDetails, setProjectDetails] = useState("");
   const [biases, setBiases] = useState("");
@@ -52,7 +53,6 @@ function Onboarding() {
 
       const payload = {
         user_id: user.id,
-        drive_link: driveLink,
         project_name: projectName,
         project_details: projectDetails,
         biases_to_avoid: biases,
@@ -81,7 +81,7 @@ function Onboarding() {
       <AppHeader />
       <main className="mx-auto max-w-2xl px-6 py-12">
         <div className="mb-8 flex items-center gap-2">
-          {[1, 2, 3, 4].map((n) => (
+          {Array.from({ length: TOTAL_STEPS }, (_, i) => i + 1).map((n) => (
             <div
               key={n}
               className={`h-2 flex-1 rounded-full transition-colors ${
@@ -93,39 +93,6 @@ function Onboarding() {
 
         <Card className="p-8">
           {step === 1 && (
-            <>
-              <div className="mb-6">
-                <h2 className="flex items-center gap-2 text-2xl font-semibold">
-                  <FolderOpen className="h-6 w-6 text-primary" />
-                  Pasta dos seus papers
-                </h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Cole o link da pasta no Drive onde estão os PDFs dos estudos. Esse link fica
-                  registrado como referência. A leitura efetiva dos PDFs será feita por upload
-                  direto no momento de gerar conteúdo.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="drive">Link da pasta do Google Drive</Label>
-                <Input
-                  id="drive"
-                  placeholder="https://drive.google.com/drive/folders/..."
-                  value={driveLink}
-                  onChange={(e) => setDriveLink(e.target.value)}
-                />
-              </div>
-              <div className="mt-4 flex items-start gap-2 rounded-lg bg-secondary/50 p-3 text-sm">
-                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <p className="text-muted-foreground">
-                  <strong className="text-foreground">Dica:</strong> organize sua pasta no Drive
-                  com os PDFs dos estudos mais relevantes. Quanto mais focada a pasta, melhores
-                  serão os conteúdos gerados.
-                </p>
-              </div>
-            </>
-          )}
-
-          {step === 2 && (
             <>
               <div className="mb-6">
                 <h2 className="text-2xl font-semibold">Sobre o seu projeto</h2>
@@ -173,7 +140,7 @@ function Onboarding() {
             </>
           )}
 
-          {step === 3 && (
+          {step === 2 && (
             <>
               <div className="mb-6">
                 <h2 className="text-2xl font-semibold">Identidade visual</h2>
@@ -251,13 +218,15 @@ function Onboarding() {
             </>
           )}
 
-          {step === 4 && (
+          {step === 3 && (
             <>
               <div className="mb-6 text-center">
                 <CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-primary" />
                 <h2 className="text-2xl font-semibold">Tudo pronto!</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  A cada interação você vai receber por e-mail:
+                  A cada interação, você poderá enviar até 3 artigos científicos. O GPA-Tool
+                  estudará cuidadosamente cada fonte e, com base nas suas opções de configuração,
+                  criará e disponibilizará para download os seguintes conteúdos prontos para postar:
                 </p>
               </div>
               <ul className="space-y-2 text-sm">
@@ -287,7 +256,7 @@ function Onboarding() {
               <ArrowLeft className="h-4 w-4" />
               Voltar
             </Button>
-            {step < 4 ? (
+            {step < TOTAL_STEPS ? (
               <Button onClick={() => setStep(step + 1)}>
                 Próximo
                 <ArrowRight className="h-4 w-4" />
