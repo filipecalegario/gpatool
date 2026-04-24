@@ -26,7 +26,6 @@ interface UserRow {
   full_name: string | null;
   email: string | null;
   project_name: string | null;
-  drive_link: string | null;
   layout_style: string | null;
   communication_style: string | null;
 }
@@ -57,7 +56,7 @@ function AdminDashboard() {
     (async () => {
       const { data: prefs } = await supabase
         .from("preferences")
-        .select("user_id, project_name, drive_link, layout_style, communication_style");
+        .select("user_id, project_name, layout_style, communication_style");
       const { data: profs } = await supabase
         .from("profiles")
         .select("user_id, full_name, email");
@@ -68,7 +67,6 @@ function AdminDashboard() {
         full_name: profileById.get(p.user_id)?.full_name ?? null,
         email: profileById.get(p.user_id)?.email ?? null,
         project_name: p.project_name,
-        drive_link: p.drive_link,
         layout_style: p.layout_style,
         communication_style: p.communication_style,
       }));
@@ -80,7 +78,6 @@ function AdminDashboard() {
             full_name: p.full_name,
             email: p.email,
             project_name: null,
-            drive_link: null,
             layout_style: null,
             communication_style: null,
           });
@@ -121,7 +118,6 @@ function AdminDashboard() {
       "Nome",
       "E-mail",
       "Projeto",
-      "Link Drive",
       "Estilo Layout",
       "Estilo Comunicação",
     ];
@@ -130,7 +126,6 @@ function AdminDashboard() {
         u.full_name ?? "",
         u.email ?? "",
         u.project_name ?? "",
-        u.drive_link ?? "",
         u.layout_style ?? "",
         u.communication_style ?? "",
       ]
@@ -195,7 +190,6 @@ function AdminDashboard() {
                       <TableHead>Nome</TableHead>
                       <TableHead>E-mail</TableHead>
                       <TableHead>Projeto</TableHead>
-                      <TableHead>Drive</TableHead>
                       <TableHead>Layout</TableHead>
                       <TableHead>Comunicação</TableHead>
                     </TableRow>
@@ -206,20 +200,6 @@ function AdminDashboard() {
                         <TableCell>{u.full_name ?? "—"}</TableCell>
                         <TableCell>{u.email ?? "—"}</TableCell>
                         <TableCell>{u.project_name ?? "—"}</TableCell>
-                        <TableCell className="max-w-xs truncate">
-                          {u.drive_link ? (
-                            <a
-                              href={u.drive_link}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-primary hover:underline"
-                            >
-                              {u.drive_link}
-                            </a>
-                          ) : (
-                            "—"
-                          )}
-                        </TableCell>
                         <TableCell>{u.layout_style ?? "—"}</TableCell>
                         <TableCell>{u.communication_style ?? "—"}</TableCell>
                       </TableRow>

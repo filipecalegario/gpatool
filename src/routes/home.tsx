@@ -81,7 +81,8 @@ function Home() {
       <main className="mx-auto max-w-3xl px-6 py-12">
         <h1 className="text-3xl font-semibold tracking-tight">Vamos gerar conteúdo</h1>
         <p className="mt-2 text-muted-foreground">
-          Selecione o público-alvo, envie os PDFs dos estudos e receba tudo no seu e-mail.
+          Selecione o público-alvo, envie até 3 PDFs dos estudos e baixe os arquivos gerados
+          aqui mesmo.
         </p>
 
         <Card className="mt-8 p-6">
