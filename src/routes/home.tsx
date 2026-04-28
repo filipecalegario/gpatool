@@ -61,6 +61,10 @@ function Home() {
       toast.error("Envie ao menos 1 PDF para gerar o conteúdo.");
       return;
     }
+    if (files.length > MAX_FILES) {
+      toast.error(MAX_MSG);
+      return;
+    }
     setSubmitting(true);
     try {
       // 1) cria interação
