@@ -26,21 +26,43 @@ function Home() {
     if (!loading && !user) navigate({ to: "/login" });
   }, [user, loading, navigate]);
 
+  const MAX_FILES = 3;
+  const MAX_MSG = "Você pode enviar no máximo 3 artigos científicos por vez.";
+
+  const addFiles = (incoming: File[]) => {
+    setFiles((prev) => {
+      const room = MAX_FILES - prev.length;
+      if (room <= 0) {
+        toast.error(MAX_MSG);
+        return prev;
+      }
+      if (incoming.length > room) {
+        toast.error(MAX_MSG);
+      }
+      return [...prev, ...incoming.slice(0, room)];
+    });
+  };
+
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     const dropped = Array.from(e.dataTransfer.files).filter((f) => f.type === "application/pdf");
-    setFiles((prev) => [...prev, ...dropped]);
+    addFiles(dropped);
   }, []);
 
   const onSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files ?? []).filter((f) => f.type === "application/pdf");
-    setFiles((prev) => [...prev, ...selected]);
+    addFiles(selected);
+    e.target.value = "";
   };
 
   const generate = async () => {
     if (!user) return;
     if (files.length === 0) {
       toast.error("Envie ao menos 1 PDF para gerar o conteúdo.");
+      return;
+    }
+    if (files.length > MAX_FILES) {
+      toast.error(MAX_MSG);
       return;
     }
     setSubmitting(true);
@@ -127,8 +149,11 @@ function Home() {
         <Card className="mt-4 p-6">
           <Label className="text-base">PDFs dos estudos</Label>
           <p className="mt-1 text-sm text-muted-foreground">
-            Arraste seus PDFs aqui (ou clique para selecionar). A IA vai escolher até 3 estudos
-            mais sinérgicos com o seu projeto.
+            Envie até 3 artigos científicos em PDF por interação. A IA vai usá-los como base
+            para gerar os conteúdos sinérgicos com o seu projeto.{" "}
+            <span className="font-medium">
+              Limite: 3 PDFs por vez ({files.length}/{MAX_FILES} selecionados).
+            </span>
           </p>
 
           <label
