@@ -26,15 +26,33 @@ function Home() {
     if (!loading && !user) navigate({ to: "/login" });
   }, [user, loading, navigate]);
 
+  const MAX_FILES = 3;
+  const MAX_MSG = "Você pode enviar no máximo 3 artigos científicos por vez.";
+
+  const addFiles = (incoming: File[]) => {
+    setFiles((prev) => {
+      const room = MAX_FILES - prev.length;
+      if (room <= 0) {
+        toast.error(MAX_MSG);
+        return prev;
+      }
+      if (incoming.length > room) {
+        toast.error(MAX_MSG);
+      }
+      return [...prev, ...incoming.slice(0, room)];
+    });
+  };
+
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     const dropped = Array.from(e.dataTransfer.files).filter((f) => f.type === "application/pdf");
-    setFiles((prev) => [...prev, ...dropped]);
+    addFiles(dropped);
   }, []);
 
   const onSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files ?? []).filter((f) => f.type === "application/pdf");
-    setFiles((prev) => [...prev, ...selected]);
+    addFiles(selected);
+    e.target.value = "";
   };
 
   const generate = async () => {
