@@ -1,7 +1,7 @@
 project_id = "ahdwkbsuxcregesvubml"
 
 [functions.generate-content]
-verify_jwt = true
+verify_jwt = false
 
 [functions.resend-interaction]
-verify_jwt = true
+verify_jwt = false
