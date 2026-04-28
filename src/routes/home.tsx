@@ -53,11 +53,29 @@ function Home() {
         .single();
       if (iErr) throw iErr;
 
-      // 2) sobe PDFs
+      // 2) sobe PDFs (sanitiza nome para evitar "Invalid key" do Storage)
+      const sanitize = (name: string) => {
+        const dot = name.lastIndexOf(".");
+        const base = dot > 0 ? name.slice(0, dot) : name;
+        const ext = dot > 0 ? name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "") : "pdf";
+        const safeBase = base
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-zA-Z0-9-_]+/g, "-")
+          .replace(/-+/g, "-")
+          .replace(/^-|-$/g, "")
+          .slice(0, 80) || "paper";
+        return `${safeBase}.${ext || "pdf"}`;
+      };
       const paperPaths: string[] = [];
-      for (const f of files) {
-        const path = `${user.id}/${interaction.id}/${f.name}`;
-        const { error: upErr } = await supabase.storage.from("papers").upload(path, f);
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const safeName = `${i + 1}-${sanitize(f.name)}`;
+        const path = `${user.id}/${interaction.id}/${safeName}`;
+        const { error: upErr } = await supabase.storage.from("papers").upload(path, f, {
+          contentType: "application/pdf",
+          upsert: true,
+        });
         if (upErr) throw upErr;
         paperPaths.push(path);
       }
