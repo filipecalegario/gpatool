@@ -72,6 +72,9 @@ Deno.serve(async (req) => {
   try {
     const { interactionId, paperPaths } = await req.json();
     if (!interactionId) throw new Error("interactionId required");
+    if (Array.isArray(paperPaths) && paperPaths.length > 3) {
+      throw new Error("Você pode enviar no máximo 3 artigos científicos por vez.");
+    }
 
     const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
 
