@@ -10,8 +10,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, ArrowRight, Loader2, Lightbulb, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
-import layout1 from "@/assets/layout-style1-preview.jpg";
-import layout2 from "@/assets/layout-style2-preview.jpg";
+import layout1 from "@/assets/templates/template_estilo1.png";
+import layout2 from "@/assets/templates/template_estilo2.png";
+
+const PROJECT_NAME_MAX = 35;
 
 export const Route = createFileRoute("/onboarding")({
   component: Onboarding,
