@@ -10,8 +10,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, ArrowRight, Loader2, Lightbulb, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
-import layout1 from "@/assets/layout-style1-preview.jpg";
-import layout2 from "@/assets/layout-style2-preview.jpg";
+import layout1 from "@/assets/templates/template_estilo1.png";
+import layout2 from "@/assets/templates/template_estilo2.png";
+
+const PROJECT_NAME_MAX = 35;
 
 export const Route = createFileRoute("/onboarding")({
   component: Onboarding,
@@ -106,8 +108,12 @@ function Onboarding() {
                   <Input
                     id="pname"
                     value={projectName}
-                    onChange={(e) => setProjectName(e.target.value)}
+                    maxLength={PROJECT_NAME_MAX}
+                    onChange={(e) => setProjectName(e.target.value.slice(0, PROJECT_NAME_MAX))}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Máximo de {PROJECT_NAME_MAX} caracteres ({projectName.length}/{PROJECT_NAME_MAX}).
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="pdet">Detalhes e objetivos</Label>

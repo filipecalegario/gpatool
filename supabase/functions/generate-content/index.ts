@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { composeBlogTopo } from "./compose-blog-topo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -212,8 +213,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         : "soft pastel mint and cream colors with organic curved shapes, minimal modern aesthetic";
 
     type ImgJob = { name: string; prompt: string; aspect: string };
-    const imageJobs: ImgJob[] = [
-      { name: "01-blog-topo-16x9.png", prompt: `${pack.blog_image_prompt}. Editorial photo, 16:9, no text, no letters.`, aspect: "16:9" },
+    const carouselAndStories: ImgJob[] = [
       ...pack.carousel_image_prompts.slice(0, 4).map((p: string, i: number) => ({
         name: `02-carrossel-${i + 1}-4x5.png`,
         prompt: `${p}. Background only for an Instagram carousel slide, 4:5, ${layoutHint}, leave large empty central area for text overlay, no text.`,
@@ -224,6 +224,37 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
 
     const folder = `${interaction.user_id}/${interactionId}`;
     const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
+
+    // ---- BLOG TOPO 16:9 via template (FASE 1) ----
+    try {
+      const illustrationPrompt = `${pack.blog_image_prompt}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
+      const illustration = await generateImage(illustrationPrompt);
+      const layoutStyle: "style1" | "style2" =
+        prefs?.layout_style === "style2" ? "style2" : "style1";
+      const composed = await composeBlogTopo({
+        layoutStyle,
+        illustrationPng: illustration,
+        blogTitle: pack.blog_title,
+        projectName: prefs?.project_name ?? "",
+        date: new Date(),
+      });
+      const path = `${folder}/01-blog-topo-16x9.png`;
+      const { error: upErr } = await supabase.storage
+        .from("generated-content")
+        .upload(path, new Blob([composed], { type: "image/png" }), {
+          upsert: true,
+          contentType: "image/png",
+        });
+      if (upErr) throw upErr;
+      filesToRecord.push({
+        kind: "image",
+        filename: "01-blog-topo-16x9.png",
+        storage_path: path,
+        mime: "image/png",
+      });
+    } catch (e) {
+      console.error("blog-topo compose fail:", e);
+    }
 
     // Upload de docs
     const docs: [string, string, string][] = [
@@ -242,7 +273,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     }
 
     // Imagens
-    for (const job of imageJobs) {
+    for (const job of carouselAndStories) {
       try {
         const bytes = await generateImage(job.prompt);
         const path = `${folder}/${job.name}`;
