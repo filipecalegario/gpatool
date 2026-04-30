@@ -108,8 +108,12 @@ function Onboarding() {
                   <Input
                     id="pname"
                     value={projectName}
-                    onChange={(e) => setProjectName(e.target.value)}
+                    maxLength={PROJECT_NAME_MAX}
+                    onChange={(e) => setProjectName(e.target.value.slice(0, PROJECT_NAME_MAX))}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Máximo de {PROJECT_NAME_MAX} caracteres ({projectName.length}/{PROJECT_NAME_MAX}).
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="pdet">Detalhes e objetivos</Label>
