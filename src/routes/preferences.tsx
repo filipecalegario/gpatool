@@ -141,7 +141,14 @@ function Preferences() {
           <div className="mt-4 grid gap-4">
             <div className="space-y-2">
               <Label>Nome do projeto</Label>
-              <Input value={projectName} onChange={(e) => setProjectName(e.target.value)} />
+              <Input
+                value={projectName}
+                maxLength={PROJECT_NAME_MAX}
+                onChange={(e) => setProjectName(e.target.value.slice(0, PROJECT_NAME_MAX))}
+              />
+              <p className="text-xs text-muted-foreground">
+                Máximo de {PROJECT_NAME_MAX} caracteres ({projectName.length}/{PROJECT_NAME_MAX}).
+              </p>
             </div>
             <div className="space-y-2">
               <Label>Detalhes e objetivos</Label>
