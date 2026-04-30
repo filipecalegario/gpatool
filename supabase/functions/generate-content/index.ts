@@ -273,7 +273,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     }
 
     // Imagens
-    for (const job of imageJobs) {
+    for (const job of carouselAndStories) {
       try {
         const bytes = await generateImage(job.prompt);
         const path = `${folder}/${job.name}`;
