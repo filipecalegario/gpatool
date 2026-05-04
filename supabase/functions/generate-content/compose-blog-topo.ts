@@ -143,7 +143,7 @@ async function drawText(
   const fb = zone.fitBehavior ?? {};
   const { x, y } = toTopLeft(zone, coordSys);
   const color = hexToRgba(ts.color);
-  const font = await getFont(ts.fontWeight ?? "400");
+  const font = getFont(ts.fontWeight ?? "400");
   const lineHeightFactor = ts.lineHeight ?? 1.1;
   const allowWrap = fb.allowWrap ?? true;
   const minFs = fb.minFontSize ?? Math.max(10, Math.floor(ts.fontSize * 0.6));
