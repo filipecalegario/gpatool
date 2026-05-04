@@ -145,10 +145,25 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
             blog_text: { type: "string", description: "Texto principal (~4000 caracteres)" },
             blog_sources_abnt: { type: "string", description: "Fontes em formato ABNT" },
             social_post: { type: "string", description: "Descrição para post (até 800 caracteres)" },
-            instagram_carousel: {
-              type: "array",
-              items: { type: "string" },
-              description: "4 textos curtos para slides do carrossel.",
+            carousel_slide2: {
+              type: "string",
+              description: "Slide 2 do carrossel: 1 parágrafo introdutório, no máximo 300 caracteres, SEM emojis, tom editorial. Introduz o conteúdo do blog de forma interessante e clara.",
+            },
+            carousel_slide3_p1: {
+              type: "string",
+              description: "Slide 3 do carrossel - parágrafo 1. SEM emojis. Aprofunda o conteúdo com dados/pontos relevantes.",
+            },
+            carousel_slide3_p2: {
+              type: "string",
+              description: "Slide 3 do carrossel - parágrafo 2. SEM emojis. Complementa o parágrafo 1. A SOMA dos dois parágrafos do slide 3 deve ter no máximo 485 caracteres.",
+            },
+            carousel_slide4_cta: {
+              type: "string",
+              description: "Slide 4 do carrossel: frase curta de encerramento/CTA, no máximo 75 caracteres, SEM emojis, terminando OBRIGATORIAMENTE com 'Link na Bio'.",
+            },
+            carousel_slide4_sources: {
+              type: "string",
+              description: "Slide 4 do carrossel: resumo curto das fontes utilizadas, sem links, no máximo 200 caracteres, SEM emojis.",
             },
             stories_text: { type: "string", description: "Texto para Stories" },
             blog_image_prompt: { type: "string", description: "Prompt em inglês para imagem 16:9 do topo do blog (sem texto)" },
