@@ -226,7 +226,8 @@ export async function composeBlogTopo(opts: {
   }
 
   // 2) Template PNG por cima
-  const templatePng = await readAsset(spec.templateImage);
+  const templatePng = TEMPLATE_PNGS[spec.templateImage];
+  if (!templatePng) throw new Error(`Template PNG ausente: ${spec.templateImage}`);
   const tpl = await Image.decode(templatePng);
   // Garantir que template cobre o canvas completo
   if (tpl.width !== spec.canvas.width || tpl.height !== spec.canvas.height) {
