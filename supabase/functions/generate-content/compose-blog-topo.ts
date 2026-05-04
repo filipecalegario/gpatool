@@ -209,9 +209,8 @@ export async function composeBlogTopo(opts: {
   projectName: string;
   date: Date;
 }): Promise<Uint8Array> {
-  const stylePrefix = opts.layoutStyle === "style2" ? "style2" : "style1";
-  const jsonRaw = await readAsset(`${stylePrefix}_01-blog-topo-16x9.json`);
-  const spec: LayoutSpec = JSON.parse(new TextDecoder().decode(jsonRaw));
+  const stylePrefix: LayoutKey = opts.layoutStyle === "style2" ? "style2" : "style1";
+  const spec = LAYOUTS[stylePrefix] as unknown as LayoutSpec;
 
   // Canvas branco do tamanho final
   const canvas = new Image(spec.canvas.width, spec.canvas.height);
