@@ -227,8 +227,10 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
 
     // ---- BLOG TOPO 16:9 via template (FASE 1) ----
     try {
+      console.log("[blog-topo] step=1 generate illustration");
       const illustrationPrompt = `${pack.blog_image_prompt}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
       const illustration = await generateImage(illustrationPrompt);
+      console.log("[blog-topo] step=2 compose, bytes=", illustration.length);
       const layoutStyle: "style1" | "style2" =
         prefs?.layout_style === "style2" ? "style2" : "style1";
       const composed = await composeBlogTopo({
@@ -238,6 +240,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         projectName: prefs?.project_name ?? "",
         date: new Date(),
       });
+      console.log("[blog-topo] step=3 upload, bytes=", composed.length);
       const path = `${folder}/01-blog-topo-16x9.png`;
       const { error: upErr } = await supabase.storage
         .from("generated-content")
@@ -252,6 +255,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         storage_path: path,
         mime: "image/png",
       });
+      console.log("[blog-topo] step=4 done");
     } catch (e) {
       const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
       console.error("[blog-topo] FAIL:", msg);
