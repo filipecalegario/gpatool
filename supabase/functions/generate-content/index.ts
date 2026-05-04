@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { composeBlogTopo } from "./compose-blog-topo.ts";
+import { composeBlogTopo, composeFromTemplate } from "./compose-blog-topo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -280,11 +280,12 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
 
     type ImgJob = { name: string; prompt: string; aspect: string };
     const carouselAndStories: ImgJob[] = [
+      // Slide 1 do carrossel é composto via template (FASE 2) — pula i===0
       ...pack.carousel_image_prompts.slice(0, 4).map((p: string, i: number) => ({
         name: `02-carrossel-${i + 1}-4x5.png`,
         prompt: `${p}. Background only for an Instagram carousel slide, 4:5, ${layoutHint}, leave large empty central area for text overlay, no text.`,
         aspect: "4:5",
-      })),
+      })).filter((_, i) => i !== 0),
       { name: "03-stories-9x16.png", prompt: `${pack.stories_image_prompt}. Background for Instagram Stories, 9:16, ${layoutHint}, leave space for headline overlay, no text.`, aspect: "9:16" },
     ];
 
