@@ -293,17 +293,22 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
 
     // ---- BLOG TOPO 16:9 + CARROSSEL-1 4:5 via template ----
-    let sharedIllustration: Uint8Array | null = null;
+    let sharedIlluImg: InstanceType<typeof Image> | null = null;
     const layoutStyle: "style1" | "style2" =
       prefs?.layout_style === "style2" ? "style2" : "style1";
     try {
       console.log("[blog-topo] step=1 generate illustration");
+      const t1 = Date.now();
       const illustrationPrompt = `${pack.blog_image_prompt}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
-      sharedIllustration = await generateImage(illustrationPrompt);
-      console.log("[blog-topo] step=2 compose, bytes=", sharedIllustration.length);
+      const illuBytes = await generateImage(illustrationPrompt);
+      console.log(`[blog-topo] illustration bytes=${illuBytes.length} in ${Date.now() - t1}ms`);
+      // Decodifica UMA ÚNICA VEZ; reutiliza o objeto Image em blog-topo e carrossel-1
+      sharedIlluImg = await Image.decode(illuBytes);
+      console.log(`[blog-topo] decoded ${sharedIlluImg.width}x${sharedIlluImg.height}`);
+      console.log("[blog-topo] step=2 compose");
       const composed = await composeBlogTopo({
         layoutStyle,
-        illustrationPng: sharedIllustration,
+        illustration: sharedIlluImg,
         blogTitle: pack.blog_title,
         projectName: prefs?.project_name ?? "",
         date: new Date(),
@@ -330,19 +335,20 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       throw new Error(`Falha na composição do blog-topo: ${msg}`);
     }
 
-    // ---- CARROSSEL CARD 1 4:5 (FASE 2) — reusa a ilustração do blog-topo ----
+    // ---- CARROSSEL CARD 1 4:5 (FASE 2) — reusa o MESMO Image decodificado ----
     try {
-      if (!sharedIllustration) throw new Error("ilustração compartilhada ausente");
-      console.log("[carrossel-1] step=1 compose");
+      if (!sharedIlluImg) throw new Error("ilustração compartilhada ausente");
+      console.log("[carrossel-1] step=1 compose (reusando Image em memória)");
       const layoutKey = layoutStyle === "style2" ? "style2_carousel1" : "style1_carousel1";
       const composed = await composeFromTemplate({
         layoutKey,
-        illustrationPng: sharedIllustration,
+        illustration: sharedIlluImg,
         blogTitle: pack.blog_title,
         blogSubtitle: pack.blog_subtitle,
         projectName: prefs?.project_name ?? "",
         date: new Date(),
       });
+      console.log("[carrossel-1] step=2 upload, bytes=", composed.length);
       const path = `${folder}/02-carrossel-1-4x5.png`;
       const { error: upErr } = await supabase.storage
         .from("generated-content")
@@ -357,7 +363,9 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         storage_path: path,
         mime: "image/png",
       });
-      console.log("[carrossel-1] step=2 done");
+      // Libera referência para GC
+      sharedIlluImg = null;
+      console.log("[carrossel-1] step=3 done");
     } catch (e) {
       const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
       console.error("[carrossel-1] FAIL:", msg);
