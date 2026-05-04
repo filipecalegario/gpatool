@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { composeBlogTopo } from "./compose-blog-topo.ts";
+import { composeBlogTopo, composeFromTemplate } from "./compose-blog-topo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -280,28 +280,30 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
 
     type ImgJob = { name: string; prompt: string; aspect: string };
     const carouselAndStories: ImgJob[] = [
+      // Slide 1 do carrossel é composto via template (FASE 2) — pula i===0
       ...pack.carousel_image_prompts.slice(0, 4).map((p: string, i: number) => ({
         name: `02-carrossel-${i + 1}-4x5.png`,
         prompt: `${p}. Background only for an Instagram carousel slide, 4:5, ${layoutHint}, leave large empty central area for text overlay, no text.`,
         aspect: "4:5",
-      })),
+      })).filter((_, i) => i !== 0),
       { name: "03-stories-9x16.png", prompt: `${pack.stories_image_prompt}. Background for Instagram Stories, 9:16, ${layoutHint}, leave space for headline overlay, no text.`, aspect: "9:16" },
     ];
 
     const folder = `${interaction.user_id}/${interactionId}`;
     const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
 
-    // ---- BLOG TOPO 16:9 via template (FASE 1) ----
+    // ---- BLOG TOPO 16:9 + CARROSSEL-1 4:5 via template ----
+    let sharedIllustration: Uint8Array | null = null;
+    const layoutStyle: "style1" | "style2" =
+      prefs?.layout_style === "style2" ? "style2" : "style1";
     try {
       console.log("[blog-topo] step=1 generate illustration");
       const illustrationPrompt = `${pack.blog_image_prompt}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
-      const illustration = await generateImage(illustrationPrompt);
-      console.log("[blog-topo] step=2 compose, bytes=", illustration.length);
-      const layoutStyle: "style1" | "style2" =
-        prefs?.layout_style === "style2" ? "style2" : "style1";
+      sharedIllustration = await generateImage(illustrationPrompt);
+      console.log("[blog-topo] step=2 compose, bytes=", sharedIllustration.length);
       const composed = await composeBlogTopo({
         layoutStyle,
-        illustrationPng: illustration,
+        illustrationPng: sharedIllustration,
         blogTitle: pack.blog_title,
         projectName: prefs?.project_name ?? "",
         date: new Date(),
@@ -325,9 +327,41 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     } catch (e) {
       const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
       console.error("[blog-topo] FAIL:", msg);
-      // Falha visível: aborta a geração para que o usuário veja o erro real,
-      // em vez de simplesmente não receber o arquivo 01-blog-topo-16x9.png.
       throw new Error(`Falha na composição do blog-topo: ${msg}`);
+    }
+
+    // ---- CARROSSEL CARD 1 4:5 (FASE 2) — reusa a ilustração do blog-topo ----
+    try {
+      if (!sharedIllustration) throw new Error("ilustração compartilhada ausente");
+      console.log("[carrossel-1] step=1 compose");
+      const layoutKey = layoutStyle === "style2" ? "style2_carousel1" : "style1_carousel1";
+      const composed = await composeFromTemplate({
+        layoutKey,
+        illustrationPng: sharedIllustration,
+        blogTitle: pack.blog_title,
+        blogSubtitle: pack.blog_subtitle,
+        projectName: prefs?.project_name ?? "",
+        date: new Date(),
+      });
+      const path = `${folder}/02-carrossel-1-4x5.png`;
+      const { error: upErr } = await supabase.storage
+        .from("generated-content")
+        .upload(path, new Blob([composed], { type: "image/png" }), {
+          upsert: true,
+          contentType: "image/png",
+        });
+      if (upErr) throw upErr;
+      filesToRecord.push({
+        kind: "image",
+        filename: "02-carrossel-1-4x5.png",
+        storage_path: path,
+        mime: "image/png",
+      });
+      console.log("[carrossel-1] step=2 done");
+    } catch (e) {
+      const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
+      console.error("[carrossel-1] FAIL:", msg);
+      throw new Error(`Falha na composição do carrossel-1: ${msg}`);
     }
 
     // Upload de docs
