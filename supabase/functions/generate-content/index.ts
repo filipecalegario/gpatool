@@ -145,10 +145,25 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
             blog_text: { type: "string", description: "Texto principal (~4000 caracteres)" },
             blog_sources_abnt: { type: "string", description: "Fontes em formato ABNT" },
             social_post: { type: "string", description: "Descrição para post (até 800 caracteres)" },
-            instagram_carousel: {
-              type: "array",
-              items: { type: "string" },
-              description: "4 textos curtos para slides do carrossel.",
+            carousel_slide2: {
+              type: "string",
+              description: "Slide 2 do carrossel: 1 parágrafo introdutório, no máximo 300 caracteres, SEM emojis, tom editorial. Introduz o conteúdo do blog de forma interessante e clara.",
+            },
+            carousel_slide3_p1: {
+              type: "string",
+              description: "Slide 3 do carrossel - parágrafo 1. SEM emojis. Aprofunda o conteúdo com dados/pontos relevantes.",
+            },
+            carousel_slide3_p2: {
+              type: "string",
+              description: "Slide 3 do carrossel - parágrafo 2. SEM emojis. Complementa o parágrafo 1. A SOMA dos dois parágrafos do slide 3 deve ter no máximo 485 caracteres.",
+            },
+            carousel_slide4_cta: {
+              type: "string",
+              description: "Slide 4 do carrossel: frase curta de encerramento/CTA, no máximo 75 caracteres, SEM emojis, terminando OBRIGATORIAMENTE com 'Link na Bio'.",
+            },
+            carousel_slide4_sources: {
+              type: "string",
+              description: "Slide 4 do carrossel: resumo curto das fontes utilizadas, sem links, no máximo 200 caracteres, SEM emojis.",
             },
             stories_text: { type: "string", description: "Texto para Stories" },
             blog_image_prompt: { type: "string", description: "Prompt em inglês para imagem 16:9 do topo do blog (sem texto)" },
@@ -166,7 +181,11 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
             "blog_text",
             "blog_sources_abnt",
             "social_post",
-            "instagram_carousel",
+            "carousel_slide2",
+            "carousel_slide3_p1",
+            "carousel_slide3_p2",
+            "carousel_slide4_cta",
+            "carousel_slide4_sources",
             "stories_text",
             "blog_image_prompt",
             "carousel_image_prompts",
@@ -188,11 +207,58 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     if (!toolCall) throw new Error("AI did not return structured content");
     const pack = JSON.parse(toolCall.function.arguments);
 
+    // Sanitização: remove emojis e respeita limites de caracteres dos slides
+    const stripEmojis = (s: string): string =>
+      (s ?? "")
+        .replace(/\p{Extended_Pictographic}/gu, "")
+        .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    const clamp = (s: string, max: number): string =>
+      s.length <= max ? s : s.slice(0, Math.max(0, max - 1)).trimEnd() + "…";
+    const ensureCta = (s: string): string => {
+      const clean = stripEmojis(s).replace(/[.\s]+$/g, "");
+      if (/link na bio$/i.test(clean)) return clamp(clean, 75);
+      const suffix = " — Link na Bio";
+      const room = 75 - suffix.length;
+      return clamp(clean, room) + suffix;
+    };
+
+    const slide2 = clamp(stripEmojis(pack.carousel_slide2 ?? ""), 300);
+    let s3p1 = stripEmojis(pack.carousel_slide3_p1 ?? "");
+    let s3p2 = stripEmojis(pack.carousel_slide3_p2 ?? "");
+    // Garante soma <= 485 (com quebra de linha entre eles)
+    const SLIDE3_MAX = 485;
+    if (s3p1.length + s3p2.length + 1 > SLIDE3_MAX) {
+      const halfP1 = Math.min(s3p1.length, Math.floor((SLIDE3_MAX - 1) * (s3p1.length / (s3p1.length + s3p2.length))));
+      s3p1 = clamp(s3p1, Math.max(40, halfP1));
+      s3p2 = clamp(s3p2, Math.max(40, SLIDE3_MAX - 1 - s3p1.length));
+    }
+    const slide4Cta = ensureCta(pack.carousel_slide4_cta ?? "Saiba mais. Link na Bio");
+    const slide4Sources = clamp(stripEmojis(pack.carousel_slide4_sources ?? ""), 200);
+
+    const today = new Date().toLocaleDateString("pt-BR");
+    const projectAndDate = `${prefs?.project_name ?? ""}${prefs?.project_name ? ", " : ""}${today}`;
+
+    // Expõe os textos finais já normalizados para uso posterior na composição das imagens
+    pack.carousel_slides = {
+      slide1: { title: pack.blog_title, subtitle: pack.blog_subtitle, project_and_date: projectAndDate },
+      slide2,
+      slide3: { p1: s3p1, p2: s3p2 },
+      slide4: { cta: slide4Cta, sources: slide4Sources },
+    };
+
     // Monta DOCs como texto plano (.txt — válido como documento; nome .doc para o usuário)
     const blogDoc = `${pack.blog_title}\n${pack.blog_subtitle}\n\n${pack.blog_text}\n\n--- FONTES (ABNT) ---\n${pack.blog_sources_abnt}\n`;
-    const socialDoc = `POST PRINCIPAL\n${pack.social_post}\n\n=== CARROSSEL (4 slides) ===\n${pack.instagram_carousel
-      .map((t: string, i: number) => `Slide ${i + 1}:\n${t}`)
-      .join("\n\n")}\n\n=== STORIES ===\n${pack.stories_text}\n`;
+    const socialDoc =
+      `POST PRINCIPAL\n${pack.social_post}\n\n` +
+      `=== CARROSSEL (4 slides) ===\n` +
+      `Slide 1:\n${pack.blog_title}\n${pack.blog_subtitle}\n${projectAndDate}\n\n` +
+      `Slide 2:\n${slide2}\n\n` +
+      `Slide 3:\n${s3p1}\n\n${s3p2}\n\n` +
+      `Slide 4 - CTA:\n${slide4Cta}\n\n` +
+      `Slide 4 - Fontes:\n${slide4Sources}\n\n` +
+      `=== STORIES ===\n${pack.stories_text}\n`;
     const tipsDoc = `Dicas de uso GPA-Tool\n\n- Revise sempre antes de publicar.\n- Confira fontes citadas.\n- Adapte CTAs ao seu canal.\n- Use os layouts como base — você pode editar no Canva/Photoshop.\n`;
     const metadata = {
       generated_at: new Date().toISOString(),
