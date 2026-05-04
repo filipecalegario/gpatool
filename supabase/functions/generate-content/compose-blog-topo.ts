@@ -3,6 +3,25 @@
 //  2. Template PNG fixo (style1 ou style2)
 //  3. Layout JSON com zonas (coordinateSystem = "center")
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
+import { LAYOUTS, type LayoutKey } from "./templates/layouts.ts";
+import { Montserrat_Bold_ttf } from "./templates/Montserrat-Bold.ttf.ts";
+import { Montserrat_Regular_ttf } from "./templates/Montserrat-Regular.ttf.ts";
+import { style1_01_blog_topo_16x9_png } from "./templates/style1_01-blog-topo-16x9.png.ts";
+import { style2_01_blog_topo_16x9_png } from "./templates/style2_01-blog-topo-16x9.png.ts";
+
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+const TEMPLATE_PNGS: Record<string, Uint8Array> = {
+  "style1_01-blog-topo-16x9.png": b64ToBytes(style1_01_blog_topo_16x9_png),
+  "style2_01-blog-topo-16x9.png": b64ToBytes(style2_01_blog_topo_16x9_png),
+};
+const FONT_BOLD = b64ToBytes(Montserrat_Bold_ttf);
+const FONT_REGULAR = b64ToBytes(Montserrat_Regular_ttf);
 
 type Zone = {
   id: string;
