@@ -62,21 +62,9 @@ type LayoutSpec = {
   zones: Zone[];
 };
 
-const TEMPLATES_DIR = new URL("./templates/", import.meta.url);
-
-async function readAsset(name: string): Promise<Uint8Array> {
-  return await Deno.readFile(new URL(name, TEMPLATES_DIR));
-}
-
-let _bold: Uint8Array | null = null;
-let _regular: Uint8Array | null = null;
-async function getFont(weight: string): Promise<Uint8Array> {
-  if (weight === "700" || weight === "bold") {
-    if (!_bold) _bold = await readAsset("Montserrat-Bold.ttf");
-    return _bold;
-  }
-  if (!_regular) _regular = await readAsset("Montserrat-Regular.ttf");
-  return _regular;
+function getFont(weight: string): Uint8Array {
+  if (weight === "700" || weight === "bold") return FONT_BOLD;
+  return FONT_REGULAR;
 }
 
 function hexToRgba(hex: string): number {
