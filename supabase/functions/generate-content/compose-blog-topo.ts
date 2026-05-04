@@ -3,6 +3,25 @@
 //  2. Template PNG fixo (style1 ou style2)
 //  3. Layout JSON com zonas (coordinateSystem = "center")
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
+import { LAYOUTS, type LayoutKey } from "./templates/layouts.ts";
+import { Montserrat_Bold_ttf } from "./templates/Montserrat-Bold.ttf.ts";
+import { Montserrat_Regular_ttf } from "./templates/Montserrat-Regular.ttf.ts";
+import { style1_01_blog_topo_16x9_png } from "./templates/style1_01-blog-topo-16x9.png.ts";
+import { style2_01_blog_topo_16x9_png } from "./templates/style2_01-blog-topo-16x9.png.ts";
+
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+const TEMPLATE_PNGS: Record<string, Uint8Array> = {
+  "style1_01-blog-topo-16x9.png": b64ToBytes(style1_01_blog_topo_16x9_png),
+  "style2_01-blog-topo-16x9.png": b64ToBytes(style2_01_blog_topo_16x9_png),
+};
+const FONT_BOLD = b64ToBytes(Montserrat_Bold_ttf);
+const FONT_REGULAR = b64ToBytes(Montserrat_Regular_ttf);
 
 type Zone = {
   id: string;
@@ -43,21 +62,9 @@ type LayoutSpec = {
   zones: Zone[];
 };
 
-const TEMPLATES_DIR = new URL("./templates/", import.meta.url);
-
-async function readAsset(name: string): Promise<Uint8Array> {
-  return await Deno.readFile(new URL(name, TEMPLATES_DIR));
-}
-
-let _bold: Uint8Array | null = null;
-let _regular: Uint8Array | null = null;
-async function getFont(weight: string): Promise<Uint8Array> {
-  if (weight === "700" || weight === "bold") {
-    if (!_bold) _bold = await readAsset("Montserrat-Bold.ttf");
-    return _bold;
-  }
-  if (!_regular) _regular = await readAsset("Montserrat-Regular.ttf");
-  return _regular;
+function getFont(weight: string): Uint8Array {
+  if (weight === "700" || weight === "bold") return FONT_BOLD;
+  return FONT_REGULAR;
 }
 
 function hexToRgba(hex: string): number {
@@ -136,7 +143,7 @@ async function drawText(
   const fb = zone.fitBehavior ?? {};
   const { x, y } = toTopLeft(zone, coordSys);
   const color = hexToRgba(ts.color);
-  const font = await getFont(ts.fontWeight ?? "400");
+  const font = getFont(ts.fontWeight ?? "400");
   const lineHeightFactor = ts.lineHeight ?? 1.1;
   const allowWrap = fb.allowWrap ?? true;
   const minFs = fb.minFontSize ?? Math.max(10, Math.floor(ts.fontSize * 0.6));
@@ -202,9 +209,8 @@ export async function composeBlogTopo(opts: {
   projectName: string;
   date: Date;
 }): Promise<Uint8Array> {
-  const stylePrefix = opts.layoutStyle === "style2" ? "style2" : "style1";
-  const jsonRaw = await readAsset(`${stylePrefix}_01-blog-topo-16x9.json`);
-  const spec: LayoutSpec = JSON.parse(new TextDecoder().decode(jsonRaw));
+  const stylePrefix: LayoutKey = opts.layoutStyle === "style2" ? "style2" : "style1";
+  const spec = LAYOUTS[stylePrefix] as unknown as LayoutSpec;
 
   // Canvas branco do tamanho final
   const canvas = new Image(spec.canvas.width, spec.canvas.height);
@@ -220,7 +226,8 @@ export async function composeBlogTopo(opts: {
   }
 
   // 2) Template PNG por cima
-  const templatePng = await readAsset(spec.templateImage);
+  const templatePng = TEMPLATE_PNGS[spec.templateImage];
+  if (!templatePng) throw new Error(`Template PNG ausente: ${spec.templateImage}`);
   const tpl = await Image.decode(templatePng);
   // Garantir que template cobre o canvas completo
   if (tpl.width !== spec.canvas.width || tpl.height !== spec.canvas.height) {
