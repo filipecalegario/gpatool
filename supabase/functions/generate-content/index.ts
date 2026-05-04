@@ -253,7 +253,11 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         mime: "image/png",
       });
     } catch (e) {
-      console.error("blog-topo compose fail:", e);
+      const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
+      console.error("[blog-topo] FAIL:", msg);
+      // Falha visível: aborta a geração para que o usuário veja o erro real,
+      // em vez de simplesmente não receber o arquivo 01-blog-topo-16x9.png.
+      throw new Error(`Falha na composição do blog-topo: ${msg}`);
     }
 
     // Upload de docs

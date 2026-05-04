@@ -111,7 +111,7 @@ function Preferences() {
       const links: { name: string; url: string }[] = [];
       for (const f of filesList) {
         const { data: signed, error: sErr } = await supabase.storage
-          .from("outputs")
+          .from("generated-content")
           .createSignedUrl(f.storage_path, 60 * 60 * 24 * 7);
         if (sErr) throw sErr;
         if (signed?.signedUrl) links.push({ name: f.filename, url: signed.signedUrl });
