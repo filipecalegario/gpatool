@@ -1,15 +1,9 @@
 // Composição de peças visuais a partir de:
-//  1. Ilustração gerada por IA
-//  2. Template PNG fixo (style1/style2 — blog-topo ou carrossel-1)
+//  1. Ilustração gerada por IA (decodificada uma única vez)
+//  2. Template PNG fixo (style1/style2 — blog-topo ou carrossel-1) — lazy-load
 //  3. Layout JSON (coordinateSystem = "center")
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 import { LAYOUTS, type LayoutKey } from "./templates/layouts.ts";
-import { Montserrat_Bold_ttf } from "./templates/Montserrat-Bold.ttf.ts";
-import { Montserrat_Regular_ttf } from "./templates/Montserrat-Regular.ttf.ts";
-import { style1_01_blog_topo_16x9_png } from "./templates/style1_01-blog-topo-16x9.png.ts";
-import { style2_01_blog_topo_16x9_png } from "./templates/style2_01-blog-topo-16x9.png.ts";
-import { style1_02_carrossel_1_4x5_png } from "./templates/style1_02-carrossel-1-4x5.png.ts";
-import { style2_02_carrossel_1_4x5_png } from "./templates/style2_02-carrossel-1-4x5.png.ts";
 
 function b64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);
@@ -18,14 +12,51 @@ function b64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-const TEMPLATE_PNGS: Record<string, Uint8Array> = {
-  "style1_01-blog-topo-16x9.png": b64ToBytes(style1_01_blog_topo_16x9_png),
-  "style2_01-blog-topo-16x9.png": b64ToBytes(style2_01_blog_topo_16x9_png),
-  "style1_02-carrossel-1-4x5.png": b64ToBytes(style1_02_carrossel_1_4x5_png),
-  "style2_02-carrossel-1-4x5.png": b64ToBytes(style2_02_carrossel_1_4x5_png),
-};
-const FONT_BOLD = b64ToBytes(Montserrat_Bold_ttf);
-const FONT_REGULAR = b64ToBytes(Montserrat_Regular_ttf);
+// ---------- LAZY LOADERS (não decodifica nada no boot) ----------
+const _templateCache = new Map<string, Uint8Array>();
+async function loadTemplateBytes(name: string): Promise<Uint8Array> {
+  const cached = _templateCache.get(name);
+  if (cached) return cached;
+  let mod: { [k: string]: string };
+  switch (name) {
+    case "style1_01-blog-topo-16x9.png":
+      mod = await import("./templates/style1_01-blog-topo-16x9.png.ts");
+      break;
+    case "style2_01-blog-topo-16x9.png":
+      mod = await import("./templates/style2_01-blog-topo-16x9.png.ts");
+      break;
+    case "style1_02-carrossel-1-4x5.png":
+      mod = await import("./templates/style1_02-carrossel-1-4x5.png.ts");
+      break;
+    case "style2_02-carrossel-1-4x5.png":
+      mod = await import("./templates/style2_02-carrossel-1-4x5.png.ts");
+      break;
+    default:
+      throw new Error(`Template desconhecido: ${name}`);
+  }
+  const b64 = mod[Object.keys(mod)[0]] as string;
+  const bytes = b64ToBytes(b64);
+  _templateCache.set(name, bytes);
+  return bytes;
+}
+
+let _fontBold: Uint8Array | null = null;
+let _fontRegular: Uint8Array | null = null;
+async function getFont(weight: string): Promise<Uint8Array> {
+  const isBold = weight === "700" || weight === "bold";
+  if (isBold) {
+    if (!_fontBold) {
+      const m = await import("./templates/Montserrat-Bold.ttf.ts");
+      _fontBold = b64ToBytes(m.Montserrat_Bold_ttf);
+    }
+    return _fontBold;
+  }
+  if (!_fontRegular) {
+    const m = await import("./templates/Montserrat-Regular.ttf.ts");
+    _fontRegular = b64ToBytes(m.Montserrat_Regular_ttf);
+  }
+  return _fontRegular;
+}
 
 type Zone = {
   id: string;
@@ -66,11 +97,6 @@ type LayoutSpec = {
   zones: Zone[];
 };
 
-function getFont(weight: string): Uint8Array {
-  if (weight === "700" || weight === "bold") return FONT_BOLD;
-  return FONT_REGULAR;
-}
-
 function hexToRgba(hex: string): number {
   const h = hex.replace("#", "");
   const r = parseInt(h.slice(0, 2), 16);
@@ -86,13 +112,14 @@ function toTopLeft(zone: Zone, coordSys: string) {
   return { x: zone.x, y: zone.y };
 }
 
-function coverFit(img: Image, w: number, h: number): Image {
-  const sw = img.width;
-  const sh = img.height;
+// Faz cover-fit em um clone (não mexe no original — permite reuso).
+function coverFitClone(src: Image, w: number, h: number): Image {
+  const sw = src.width;
+  const sh = src.height;
   const scale = Math.max(w / sw, h / sh);
   const nw = Math.ceil(sw * scale);
   const nh = Math.ceil(sh * scale);
-  const resized = img.clone().resize(nw, nh);
+  const resized = src.clone().resize(nw, nh);
   const cx = Math.max(0, Math.floor((nw - w) / 2));
   const cy = Math.max(0, Math.floor((nh - h) / 2));
   return resized.crop(cx, cy, w, h);
@@ -141,7 +168,7 @@ async function drawText(
   const fb = zone.fitBehavior ?? {};
   const { x, y } = toTopLeft(zone, coordSys);
   const color = hexToRgba(ts.color);
-  const font = getFont(ts.fontWeight ?? "400");
+  const font = await getFont(ts.fontWeight ?? "400");
   const lineHeightFactor = ts.lineHeight ?? 1.1;
   const allowWrap = fb.allowWrap ?? true;
   const minFs = fb.minFontSize ?? Math.max(10, Math.floor(ts.fontSize * 0.6));
@@ -159,7 +186,7 @@ async function drawText(
     const totalH = Math.ceil(wrapped.lines.length * fs * lineHeightFactor);
     const maxLineW = Math.max(...wrapped.lines.map((l) => l.width));
     if (totalH <= zone.height && maxLineW <= zone.width) break;
-    fs -= 2;
+    fs -= 4; // passo maior para reduzir iterações
     wrapped = null;
   }
 
@@ -201,28 +228,32 @@ async function drawText(
 
 export async function composeFromTemplate(opts: {
   layoutKey: LayoutKey;
-  illustrationPng: Uint8Array;
+  // Aceita bytes brutos OU Image já decodificada (preferir Image para reuso)
+  illustration: Uint8Array | Image;
   blogTitle: string;
   blogSubtitle?: string;
   projectName: string;
   date: Date;
 }): Promise<Uint8Array> {
   const spec = LAYOUTS[opts.layoutKey] as unknown as LayoutSpec;
+  const t0 = Date.now();
+
+  const illuImg = opts.illustration instanceof Image
+    ? opts.illustration
+    : await Image.decode(opts.illustration);
 
   const canvas = new Image(spec.canvas.width, spec.canvas.height);
   canvas.fill(0xffffffff);
 
   const imgZone = spec.zones.find((z) => z.type === "image");
   if (imgZone) {
-    const illu = await Image.decode(opts.illustrationPng);
-    const fitted = coverFit(illu, imgZone.width, imgZone.height);
+    const fitted = coverFitClone(illuImg, imgZone.width, imgZone.height);
     const { x, y } = toTopLeft(imgZone, spec.coordinateSystem);
     canvas.composite(fitted, x, y);
   }
 
-  const templatePng = TEMPLATE_PNGS[spec.templateImage];
-  if (!templatePng) throw new Error(`Template PNG ausente: ${spec.templateImage}`);
-  const tpl = await Image.decode(templatePng);
+  const tplBytes = await loadTemplateBytes(spec.templateImage);
+  const tpl = await Image.decode(tplBytes);
   if (tpl.width !== spec.canvas.width || tpl.height !== spec.canvas.height) {
     tpl.resize(spec.canvas.width, spec.canvas.height);
   }
@@ -253,22 +284,27 @@ export async function composeFromTemplate(opts: {
     await drawText(canvas, zone, spec.coordinateSystem, text);
   }
 
-  return await canvas.encode();
+  const out = await canvas.encode();
+  console.log(`[compose ${opts.layoutKey}] ${spec.canvas.width}x${spec.canvas.height} done in ${Date.now() - t0}ms, out=${out.length}b`);
+  return out;
 }
 
 // Backwards-compat wrapper para o blog-topo (FASE 1)
 export async function composeBlogTopo(opts: {
   layoutStyle: "style1" | "style2";
-  illustrationPng: Uint8Array;
+  illustration: Uint8Array | Image;
   blogTitle: string;
   projectName: string;
   date: Date;
 }): Promise<Uint8Array> {
   return composeFromTemplate({
     layoutKey: opts.layoutStyle,
-    illustrationPng: opts.illustrationPng,
+    illustration: opts.illustration,
     blogTitle: opts.blogTitle,
     projectName: opts.projectName,
     date: opts.date,
   });
 }
+
+// Reexport Image para o caller poder decodificar uma única vez
+export { Image };
