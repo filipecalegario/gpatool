@@ -135,14 +135,16 @@ function toTopLeft(zone: Zone, coordSys: string) {
   return { x: zone.x, y: zone.y };
 }
 
-// Faz cover-fit em um clone (não mexe no original — permite reuso).
-function coverFitClone(src: Image, w: number, h: number): Image {
+// Faz cover-fit. Quando a ilustração veio como bytes desta composição,
+// pode mutar a imagem local e evita clone pesado; se veio Image compartilhada,
+// preserva o original com clone.
+function coverFit(src: Image, w: number, h: number, canMutate: boolean): Image {
   const sw = src.width;
   const sh = src.height;
   const scale = Math.max(w / sw, h / sh);
   const nw = Math.ceil(sw * scale);
   const nh = Math.ceil(sh * scale);
-  const resized = src.clone().resize(nw, nh);
+  const resized = (canMutate ? src : src.clone()).resize(nw, nh);
   const cx = Math.max(0, Math.floor((nw - w) / 2));
   const cy = Math.max(0, Math.floor((nh - h) / 2));
   return resized.crop(cx, cy, w, h);
@@ -264,6 +266,7 @@ export async function composeFromTemplate(opts: {
   const t0 = Date.now();
 
   const decodeIlluStart = Date.now();
+  const canMutateIllustration = !(opts.illustration instanceof Image);
   let illuImg: Image | null = opts.illustration instanceof Image
     ? opts.illustration
     : await Image.decode(opts.illustration);
@@ -277,7 +280,7 @@ export async function composeFromTemplate(opts: {
   const imgZone = spec.zones.find((z) => z.type === "image");
   if (imgZone) {
     const tFit = Date.now();
-    let fitted: Image | null = coverFitClone(illuImg, imgZone.width, imgZone.height);
+    let fitted: Image | null = coverFit(illuImg, imgZone.width, imgZone.height, canMutateIllustration);
     const { x, y } = toTopLeft(imgZone, spec.coordinateSystem);
     canvas.composite(fitted, x, y);
     fitted = null; // libera o clone redimensionado
