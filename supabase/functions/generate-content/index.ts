@@ -297,14 +297,6 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     };
 
     // Gerar somente as imagens alvo deste ciclo de estabilização.
-    const layoutHint =
-      prefs?.layout_style === "style2"
-        ? "bold editorial style with deep navy and warm coral accents, sharp geometric shapes"
-        : "soft pastel mint and cream colors with organic curved shapes, minimal modern aesthetic";
-
-    type ImgJob = { name: string; prompt: string; aspect: string };
-    const carouselAndStories: ImgJob[] = [];
-
     const folder = `${interaction.user_id}/${interactionId}`;
     const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
 
