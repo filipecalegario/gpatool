@@ -293,6 +293,10 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
 
     // ---- BLOG TOPO 16:9 + CARROSSEL-1 4:5 via template ----
+    // Estratégia de memória:
+    //  1) Gera ilustração 1x, decodifica 1x, reusa o mesmo Image em ambas as composições.
+    //  2) Após cada composição: faz upload, descarta os bytes do PNG resultante.
+    //  3) Após o último uso, libera o Image compartilhado para o GC.
     let sharedIlluImg: InstanceType<typeof Image> | null = null;
     const layoutStyle: "style1" | "style2" =
       prefs?.layout_style === "style2" ? "style2" : "style1";
@@ -300,13 +304,14 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       console.log("[blog-topo] step=1 generate illustration");
       const t1 = Date.now();
       const illustrationPrompt = `${pack.blog_image_prompt}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
-      const illuBytes = await generateImage(illustrationPrompt);
+      let illuBytes: Uint8Array | null = await generateImage(illustrationPrompt);
       console.log(`[blog-topo] illustration bytes=${illuBytes.length} in ${Date.now() - t1}ms`);
-      // Decodifica UMA ÚNICA VEZ; reutiliza o objeto Image em blog-topo e carrossel-1
       sharedIlluImg = await Image.decode(illuBytes);
+      illuBytes = null; // libera os bytes PNG da ilustração
       console.log(`[blog-topo] decoded ${sharedIlluImg.width}x${sharedIlluImg.height}`);
+
       console.log("[blog-topo] step=2 compose");
-      const composed = await composeBlogTopo({
+      let composed: Uint8Array | null = await composeBlogTopo({
         layoutStyle,
         illustration: sharedIlluImg,
         blogTitle: pack.blog_title,
@@ -314,18 +319,19 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         date: new Date(),
       });
       console.log("[blog-topo] step=3 upload, bytes=", composed.length);
-      const path = `${folder}/01-blog-topo-16x9.png`;
+      const path1 = `${folder}/01-blog-topo-16x9.png`;
       const { error: upErr } = await supabase.storage
         .from("generated-content")
-        .upload(path, new Blob([composed], { type: "image/png" }), {
+        .upload(path1, new Blob([composed], { type: "image/png" }), {
           upsert: true,
           contentType: "image/png",
         });
       if (upErr) throw upErr;
+      composed = null; // libera buffer do PNG final
       filesToRecord.push({
         kind: "image",
         filename: "01-blog-topo-16x9.png",
-        storage_path: path,
+        storage_path: path1,
         mime: "image/png",
       });
       console.log("[blog-topo] step=4 done");
@@ -340,7 +346,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       if (!sharedIlluImg) throw new Error("ilustração compartilhada ausente");
       console.log("[carrossel-1] step=1 compose (reusando Image em memória)");
       const layoutKey = layoutStyle === "style2" ? "style2_carousel1" : "style1_carousel1";
-      const composed = await composeFromTemplate({
+      let composed: Uint8Array | null = await composeFromTemplate({
         layoutKey,
         illustration: sharedIlluImg,
         blogTitle: pack.blog_title,
@@ -348,23 +354,24 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         projectName: prefs?.project_name ?? "",
         date: new Date(),
       });
+      // libera ilustração compartilhada antes do upload — não é mais usada
+      sharedIlluImg = null;
       console.log("[carrossel-1] step=2 upload, bytes=", composed.length);
-      const path = `${folder}/02-carrossel-1-4x5.png`;
+      const path2 = `${folder}/02-carrossel-1-4x5.png`;
       const { error: upErr } = await supabase.storage
         .from("generated-content")
-        .upload(path, new Blob([composed], { type: "image/png" }), {
+        .upload(path2, new Blob([composed], { type: "image/png" }), {
           upsert: true,
           contentType: "image/png",
         });
       if (upErr) throw upErr;
+      composed = null;
       filesToRecord.push({
         kind: "image",
         filename: "02-carrossel-1-4x5.png",
-        storage_path: path,
+        storage_path: path2,
         mime: "image/png",
       });
-      // Libera referência para GC
-      sharedIlluImg = null;
       console.log("[carrossel-1] step=3 done");
     } catch (e) {
       const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
