@@ -12,11 +12,11 @@ function b64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-// ---------- LAZY LOADERS (não decodifica nada no boot) ----------
-const _templateCache = new Map<string, Uint8Array>();
+// ---------- LAZY LOADERS (sem cache: descarta bytes após uso) ----------
+// Carrega APENAS o template do estilo selecionado, decodifica de Base64,
+// e devolve os bytes. Quem chamar deve descartar a referência logo após
+// decodificar para Image, para liberar ~8MB de Base64+bytes para o GC.
 async function loadTemplateBytes(name: string): Promise<Uint8Array> {
-  const cached = _templateCache.get(name);
-  if (cached) return cached;
   let mod: { [k: string]: string };
   switch (name) {
     case "style1_01-blog-topo-16x9.png":
@@ -35,9 +35,7 @@ async function loadTemplateBytes(name: string): Promise<Uint8Array> {
       throw new Error(`Template desconhecido: ${name}`);
   }
   const b64 = mod[Object.keys(mod)[0]] as string;
-  const bytes = b64ToBytes(b64);
-  _templateCache.set(name, bytes);
-  return bytes;
+  return b64ToBytes(b64);
 }
 
 let _fontBold: Uint8Array | null = null;
