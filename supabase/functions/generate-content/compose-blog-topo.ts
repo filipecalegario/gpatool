@@ -245,17 +245,23 @@ export async function composeFromTemplate(opts: {
 
   const imgZone = spec.zones.find((z) => z.type === "image");
   if (imgZone) {
-    const fitted = coverFitClone(illuImg, imgZone.width, imgZone.height);
+    let fitted: Image | null = coverFitClone(illuImg, imgZone.width, imgZone.height);
     const { x, y } = toTopLeft(imgZone, spec.coordinateSystem);
     canvas.composite(fitted, x, y);
+    fitted = null; // libera o clone redimensionado
   }
 
-  const tplBytes = await loadTemplateBytes(spec.templateImage);
-  const tpl = await Image.decode(tplBytes);
-  if (tpl.width !== spec.canvas.width || tpl.height !== spec.canvas.height) {
-    tpl.resize(spec.canvas.width, spec.canvas.height);
+  // Carrega template, decodifica, compõe e descarta — bytes e Image são GC-eligible
+  {
+    let tplBytes: Uint8Array | null = await loadTemplateBytes(spec.templateImage);
+    let tpl: Image | null = await Image.decode(tplBytes);
+    tplBytes = null; // libera bytes do PNG comprimido (~ Base64 já foi)
+    if (tpl.width !== spec.canvas.width || tpl.height !== spec.canvas.height) {
+      tpl.resize(spec.canvas.width, spec.canvas.height);
+    }
+    canvas.composite(tpl, 0, 0);
+    tpl = null; // libera buffer do template (~canvas.w*canvas.h*4 bytes)
   }
-  canvas.composite(tpl, 0, 0);
 
   const dateStr = opts.date.toLocaleDateString("pt-BR", {
     day: "2-digit", month: "2-digit", year: "numeric",
