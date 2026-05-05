@@ -12,11 +12,11 @@ function b64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-// ---------- LAZY LOADERS (não decodifica nada no boot) ----------
-const _templateCache = new Map<string, Uint8Array>();
+// ---------- LAZY LOADERS (sem cache: descarta bytes após uso) ----------
+// Carrega APENAS o template do estilo selecionado, decodifica de Base64,
+// e devolve os bytes. Quem chamar deve descartar a referência logo após
+// decodificar para Image, para liberar ~8MB de Base64+bytes para o GC.
 async function loadTemplateBytes(name: string): Promise<Uint8Array> {
-  const cached = _templateCache.get(name);
-  if (cached) return cached;
   let mod: { [k: string]: string };
   switch (name) {
     case "style1_01-blog-topo-16x9.png":
@@ -35,9 +35,7 @@ async function loadTemplateBytes(name: string): Promise<Uint8Array> {
       throw new Error(`Template desconhecido: ${name}`);
   }
   const b64 = mod[Object.keys(mod)[0]] as string;
-  const bytes = b64ToBytes(b64);
-  _templateCache.set(name, bytes);
-  return bytes;
+  return b64ToBytes(b64);
 }
 
 let _fontBold: Uint8Array | null = null;
@@ -247,17 +245,23 @@ export async function composeFromTemplate(opts: {
 
   const imgZone = spec.zones.find((z) => z.type === "image");
   if (imgZone) {
-    const fitted = coverFitClone(illuImg, imgZone.width, imgZone.height);
+    let fitted: Image | null = coverFitClone(illuImg, imgZone.width, imgZone.height);
     const { x, y } = toTopLeft(imgZone, spec.coordinateSystem);
     canvas.composite(fitted, x, y);
+    fitted = null; // libera o clone redimensionado
   }
 
-  const tplBytes = await loadTemplateBytes(spec.templateImage);
-  const tpl = await Image.decode(tplBytes);
-  if (tpl.width !== spec.canvas.width || tpl.height !== spec.canvas.height) {
-    tpl.resize(spec.canvas.width, spec.canvas.height);
+  // Carrega template, decodifica, compõe e descarta — bytes e Image são GC-eligible
+  {
+    let tplBytes: Uint8Array | null = await loadTemplateBytes(spec.templateImage);
+    let tpl: Image | null = await Image.decode(tplBytes);
+    tplBytes = null; // libera bytes do PNG comprimido (~ Base64 já foi)
+    if (tpl.width !== spec.canvas.width || tpl.height !== spec.canvas.height) {
+      tpl.resize(spec.canvas.width, spec.canvas.height);
+    }
+    canvas.composite(tpl, 0, 0);
+    tpl = null; // libera buffer do template (~canvas.w*canvas.h*4 bytes)
   }
-  canvas.composite(tpl, 0, 0);
 
   const dateStr = opts.date.toLocaleDateString("pt-BR", {
     day: "2-digit", month: "2-digit", year: "numeric",
