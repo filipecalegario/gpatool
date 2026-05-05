@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { composeBlogTopo, composeFromTemplate, Image } from "./compose-blog-topo.ts";
+import { composeBlogTopo, composeFromTemplate } from "./compose-blog-topo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +9,27 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
+
+type ImageMode = "blog-only" | "carousel1-only" | "phase1";
+
+function resolveImageMode(value: unknown): ImageMode {
+  const raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
+  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" ? raw : "phase1";
+}
+
+function memApprox(): string {
+  try {
+    const m = Deno.memoryUsage?.();
+    return m ? ` heap=${Math.round(m.heapUsed / 1024 / 1024)}MB rss=${Math.round(m.rss / 1024 / 1024)}MB` : "";
+  } catch {
+    return "";
+  }
+}
+
+function logStep(prefix: string, step: string, start?: number, extra = "") {
+  const elapsed = start ? ` ${Date.now() - start}ms` : "";
+  console.log(`${prefix} ${step}${elapsed}${extra}${memApprox()}`);
+}
 
 const COMM_STYLES: Record<string, string> = {
   style1: "Acessível e didático. Linguagem simples, exemplos do dia a dia, sem jargões.",
