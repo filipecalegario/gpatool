@@ -92,7 +92,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { interactionId, paperPaths } = await req.json();
+    const { interactionId, paperPaths, imageMode: requestedImageMode } = await req.json();
+    const imageMode = resolveImageMode(requestedImageMode);
+    const modePrefix = `[${imageMode}]`;
+    logStep(modePrefix, "start");
     if (!interactionId) throw new Error("interactionId required");
     if (Array.isArray(paperPaths) && paperPaths.length > 3) {
       throw new Error("Você pode enviar no máximo 3 artigos científicos por vez.");
