@@ -16,7 +16,24 @@ function b64ToBytes(b64: string): Uint8Array {
 // Carrega APENAS o template do estilo selecionado, decodifica de Base64,
 // e devolve os bytes. Quem chamar deve descartar a referência logo após
 // decodificar para Image, para liberar ~8MB de Base64+bytes para o GC.
-async function loadTemplateBytes(name: string): Promise<Uint8Array> {
+function memApprox(): string {
+  try {
+    const m = Deno.memoryUsage?.();
+    return m ? ` heap=${Math.round(m.heapUsed / 1024 / 1024)}MB rss=${Math.round(m.rss / 1024 / 1024)}MB` : "";
+  } catch {
+    return "";
+  }
+}
+
+function logStep(prefix: string | undefined, step: string, start?: number, extra = "") {
+  if (!prefix) return;
+  const elapsed = start ? ` ${Date.now() - start}ms` : "";
+  console.log(`${prefix} ${step}${elapsed}${extra}${memApprox()}`);
+}
+
+async function loadTemplateBytes(name: string, logPrefix?: string): Promise<Uint8Array> {
+  const t0 = Date.now();
+  logStep(logPrefix, `carregar template ${name}`);
   let mod: { [k: string]: string };
   switch (name) {
     case "style1_01-blog-topo-16x9.png":
@@ -35,23 +52,31 @@ async function loadTemplateBytes(name: string): Promise<Uint8Array> {
       throw new Error(`Template desconhecido: ${name}`);
   }
   const b64 = mod[Object.keys(mod)[0]] as string;
-  return b64ToBytes(b64);
+  const bytes = b64ToBytes(b64);
+  logStep(logPrefix, `template carregado`, t0, ` bytes=${bytes.length}`);
+  return bytes;
 }
 
 let _fontBold: Uint8Array | null = null;
 let _fontRegular: Uint8Array | null = null;
-async function getFont(weight: string): Promise<Uint8Array> {
+async function getFont(weight: string, logPrefix?: string): Promise<Uint8Array> {
   const isBold = weight === "700" || weight === "bold";
   if (isBold) {
     if (!_fontBold) {
+      const t0 = Date.now();
+      logStep(logPrefix, "carregar fonte Montserrat-Bold");
       const m = await import("./templates/Montserrat-Bold.ttf.ts");
       _fontBold = b64ToBytes(m.Montserrat_Bold_ttf);
+      logStep(logPrefix, "fonte Bold carregada", t0, ` bytes=${_fontBold.length}`);
     }
     return _fontBold;
   }
   if (!_fontRegular) {
+    const t0 = Date.now();
+    logStep(logPrefix, "carregar fonte Montserrat-Regular");
     const m = await import("./templates/Montserrat-Regular.ttf.ts");
     _fontRegular = b64ToBytes(m.Montserrat_Regular_ttf);
+    logStep(logPrefix, "fonte Regular carregada", t0, ` bytes=${_fontRegular.length}`);
   }
   return _fontRegular;
 }
