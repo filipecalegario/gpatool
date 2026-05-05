@@ -10,6 +10,7 @@ export const Route = createFileRoute("/processing")({
   validateSearch: (search: Record<string, unknown>) => ({
     id: String(search.id ?? ""),
     paths: String(search.paths ?? ""),
+    imageMode: typeof search.imageMode === "string" ? search.imageMode : "phase1",
   }),
   component: Processing,
 });
@@ -26,7 +27,7 @@ const STAGES = [
 function Processing() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
-  const { id, paths } = Route.useSearch();
+  const { id, paths, imageMode } = Route.useSearch();
   const [stage, setStage] = useState(0);
   const triggered = useRef(false);
 
@@ -47,7 +48,7 @@ function Processing() {
     (async () => {
       try {
         const { data, error } = await supabase.functions.invoke("generate-content", {
-          body: { interactionId: id, paperPaths: paths.split("|").filter(Boolean) },
+          body: { interactionId: id, paperPaths: paths.split("|").filter(Boolean), imageMode },
         });
         if (error) throw error;
         if (data?.error) throw new Error(data.error);
@@ -63,7 +64,7 @@ function Processing() {
         navigate({ to: "/home" });
       }
     })();
-  }, [user, id, paths, navigate]);
+  }, [user, id, paths, imageMode, navigate]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-secondary/30 to-accent/20 p-4">
