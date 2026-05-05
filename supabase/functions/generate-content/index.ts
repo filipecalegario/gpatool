@@ -398,6 +398,10 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     }
     illuBytes = null;
     logStep(modePrefix, "ilustração comprimida liberada");
+    (metadata as Record<string, unknown>).image_generation = {
+      mode: imageMode,
+      fallback: imageFallback,
+    };
 
     // Upload de docs
     const docs: [string, string, string][] = [
@@ -414,24 +418,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       if (error) throw error;
       filesToRecord.push({ kind: "document", filename, storage_path: path, mime });
     }
-
-    // Imagens
-    for (const job of carouselAndStories) {
-      try {
-        const bytes = await generateImage(job.prompt);
-        const path = `${folder}/${job.name}`;
-        const { error } = await supabase.storage
-          .from("generated-content")
-          .upload(path, new Blob([bytes], { type: "image/png" }), {
-            upsert: true,
-            contentType: "image/png",
-          });
-        if (error) throw error;
-        filesToRecord.push({ kind: "image", filename: job.name, storage_path: path, mime: "image/png" });
-      } catch (e) {
-        console.error("Image fail:", job.name, e);
-      }
-    }
+    logStep(modePrefix, "documentos enviados", undefined, ` files=${docs.length}`);
 
     // Registra no DB
     await supabase.from("interaction_files").insert(
@@ -460,7 +447,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     }
 
     return new Response(
-      JSON.stringify({ ok: true, files: filesToRecord.length, links }),
+      JSON.stringify({ ok: true, imageMode, imageFallback, files: filesToRecord.length, links }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (e) {
