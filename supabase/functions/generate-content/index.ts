@@ -419,6 +419,30 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
           throw new Error(`Falha na composição do carrossel-1: ${msg}`);
         }
       }
+
+      if (imageMode === "carousel1-only") {
+        illuBytes = null;
+        logStep(modePrefix, "carousel1-only: encerrar early-return");
+        const path2 = `${folder}/02-carrossel-1-4x5.png`;
+        const { data: signed } = await supabase.storage
+          .from("generated-content")
+          .createSignedUrl(path2, 60 * 60 * 24 * 7);
+        await supabase
+          .from("interactions")
+          .update({ status: "done" })
+          .eq("id", interactionId);
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            imageMode,
+            files: 1,
+            links: signed?.signedUrl
+              ? [{ name: "02-carrossel-1-4x5.png", url: signed.signedUrl }]
+              : [],
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
     }
     illuBytes = null;
     logStep(modePrefix, "ilustração comprimida liberada");
