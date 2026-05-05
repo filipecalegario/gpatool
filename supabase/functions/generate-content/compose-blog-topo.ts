@@ -16,7 +16,24 @@ function b64ToBytes(b64: string): Uint8Array {
 // Carrega APENAS o template do estilo selecionado, decodifica de Base64,
 // e devolve os bytes. Quem chamar deve descartar a referência logo após
 // decodificar para Image, para liberar ~8MB de Base64+bytes para o GC.
-async function loadTemplateBytes(name: string): Promise<Uint8Array> {
+function memApprox(): string {
+  try {
+    const m = Deno.memoryUsage?.();
+    return m ? ` heap=${Math.round(m.heapUsed / 1024 / 1024)}MB rss=${Math.round(m.rss / 1024 / 1024)}MB` : "";
+  } catch {
+    return "";
+  }
+}
+
+function logStep(prefix: string | undefined, step: string, start?: number, extra = "") {
+  if (!prefix) return;
+  const elapsed = start ? ` ${Date.now() - start}ms` : "";
+  console.log(`${prefix} ${step}${elapsed}${extra}${memApprox()}`);
+}
+
+async function loadTemplateBytes(name: string, logPrefix?: string): Promise<Uint8Array> {
+  const t0 = Date.now();
+  logStep(logPrefix, `carregar template ${name}`);
   let mod: { [k: string]: string };
   switch (name) {
     case "style1_01-blog-topo-16x9.png":
@@ -35,23 +52,31 @@ async function loadTemplateBytes(name: string): Promise<Uint8Array> {
       throw new Error(`Template desconhecido: ${name}`);
   }
   const b64 = mod[Object.keys(mod)[0]] as string;
-  return b64ToBytes(b64);
+  const bytes = b64ToBytes(b64);
+  logStep(logPrefix, `template carregado`, t0, ` bytes=${bytes.length}`);
+  return bytes;
 }
 
 let _fontBold: Uint8Array | null = null;
 let _fontRegular: Uint8Array | null = null;
-async function getFont(weight: string): Promise<Uint8Array> {
+async function getFont(weight: string, logPrefix?: string): Promise<Uint8Array> {
   const isBold = weight === "700" || weight === "bold";
   if (isBold) {
     if (!_fontBold) {
+      const t0 = Date.now();
+      logStep(logPrefix, "carregar fonte Montserrat-Bold");
       const m = await import("./templates/Montserrat-Bold.ttf.ts");
       _fontBold = b64ToBytes(m.Montserrat_Bold_ttf);
+      logStep(logPrefix, "fonte Bold carregada", t0, ` bytes=${_fontBold.length}`);
     }
     return _fontBold;
   }
   if (!_fontRegular) {
+    const t0 = Date.now();
+    logStep(logPrefix, "carregar fonte Montserrat-Regular");
     const m = await import("./templates/Montserrat-Regular.ttf.ts");
     _fontRegular = b64ToBytes(m.Montserrat_Regular_ttf);
+    logStep(logPrefix, "fonte Regular carregada", t0, ` bytes=${_fontRegular.length}`);
   }
   return _fontRegular;
 }
@@ -110,14 +135,16 @@ function toTopLeft(zone: Zone, coordSys: string) {
   return { x: zone.x, y: zone.y };
 }
 
-// Faz cover-fit em um clone (não mexe no original — permite reuso).
-function coverFitClone(src: Image, w: number, h: number): Image {
+// Faz cover-fit. Quando a ilustração veio como bytes desta composição,
+// pode mutar a imagem local e evita clone pesado; se veio Image compartilhada,
+// preserva o original com clone.
+function coverFit(src: Image, w: number, h: number, canMutate: boolean): Image {
   const sw = src.width;
   const sh = src.height;
   const scale = Math.max(w / sw, h / sh);
   const nw = Math.ceil(sw * scale);
   const nh = Math.ceil(sh * scale);
-  const resized = src.clone().resize(nw, nh);
+  const resized = (canMutate ? src : src.clone()).resize(nw, nh);
   const cx = Math.max(0, Math.floor((nw - w) / 2));
   const cy = Math.max(0, Math.floor((nh - h) / 2));
   return resized.crop(cx, cy, w, h);
@@ -161,12 +188,13 @@ async function drawText(
   zone: Zone,
   coordSys: string,
   text: string,
+  logPrefix?: string,
 ) {
   const ts = zone.textStyle!;
   const fb = zone.fitBehavior ?? {};
   const { x, y } = toTopLeft(zone, coordSys);
   const color = hexToRgba(ts.color);
-  const font = await getFont(ts.fontWeight ?? "400");
+  const font = await getFont(ts.fontWeight ?? "400", logPrefix);
   const lineHeightFactor = ts.lineHeight ?? 1.1;
   const allowWrap = fb.allowWrap ?? true;
   const minFs = fb.minFontSize ?? Math.max(10, Math.floor(ts.fontSize * 0.6));
@@ -232,35 +260,48 @@ export async function composeFromTemplate(opts: {
   blogSubtitle?: string;
   projectName: string;
   date: Date;
+  logPrefix?: string;
 }): Promise<Uint8Array> {
   const spec = LAYOUTS[opts.layoutKey] as unknown as LayoutSpec;
   const t0 = Date.now();
 
-  const illuImg = opts.illustration instanceof Image
+  const decodeIlluStart = Date.now();
+  const canMutateIllustration = !(opts.illustration instanceof Image);
+  let illuImg: Image | null = opts.illustration instanceof Image
     ? opts.illustration
     : await Image.decode(opts.illustration);
+  if (!(opts.illustration instanceof Image)) {
+    logStep(opts.logPrefix, "decodificar ilustração", decodeIlluStart, ` ${illuImg.width}x${illuImg.height}`);
+  }
 
   const canvas = new Image(spec.canvas.width, spec.canvas.height);
   canvas.fill(0xffffffff);
 
   const imgZone = spec.zones.find((z) => z.type === "image");
   if (imgZone) {
-    let fitted: Image | null = coverFitClone(illuImg, imgZone.width, imgZone.height);
+    const tFit = Date.now();
+    let fitted: Image | null = coverFit(illuImg, imgZone.width, imgZone.height, canMutateIllustration);
     const { x, y } = toTopLeft(imgZone, spec.coordinateSystem);
     canvas.composite(fitted, x, y);
     fitted = null; // libera o clone redimensionado
+    illuImg = null; // libera a ilustração decodificada antes de template/texto/encode
+    logStep(opts.logPrefix, "compor ilustração", tFit, ` area=${imgZone.width}x${imgZone.height}`);
   }
 
   // Carrega template, decodifica, compõe e descarta — bytes e Image são GC-eligible
   {
-    let tplBytes: Uint8Array | null = await loadTemplateBytes(spec.templateImage);
+    let tplBytes: Uint8Array | null = await loadTemplateBytes(spec.templateImage, opts.logPrefix);
+    const tDecodeTpl = Date.now();
     let tpl: Image | null = await Image.decode(tplBytes);
+    logStep(opts.logPrefix, "decodificar template", tDecodeTpl, ` ${tpl.width}x${tpl.height}`);
     tplBytes = null; // libera bytes do PNG comprimido (~ Base64 já foi)
     if (tpl.width !== spec.canvas.width || tpl.height !== spec.canvas.height) {
       tpl.resize(spec.canvas.width, spec.canvas.height);
     }
+    const tTpl = Date.now();
     canvas.composite(tpl, 0, 0);
     tpl = null; // libera buffer do template (~canvas.w*canvas.h*4 bytes)
+    logStep(opts.logPrefix, "compor template e liberar", tTpl);
   }
 
   const dateStr = opts.date.toLocaleDateString("pt-BR", {
@@ -285,11 +326,13 @@ export async function composeFromTemplate(opts: {
       continue;
     }
     if (!text) continue;
-    await drawText(canvas, zone, spec.coordinateSystem, text);
+    await drawText(canvas, zone, spec.coordinateSystem, text, opts.logPrefix);
   }
 
+  const tEncode = Date.now();
   const out = await canvas.encode();
-  console.log(`[compose ${opts.layoutKey}] ${spec.canvas.width}x${spec.canvas.height} done in ${Date.now() - t0}ms, out=${out.length}b`);
+  logStep(opts.logPrefix, "exportar PNG", tEncode, ` out=${out.length}b`);
+  console.log(`${opts.logPrefix ?? `[compose ${opts.layoutKey}]`} composição final ${spec.canvas.width}x${spec.canvas.height} ${Date.now() - t0}ms out=${out.length}b${memApprox()}`);
   return out;
 }
 
@@ -300,6 +343,7 @@ export async function composeBlogTopo(opts: {
   blogTitle: string;
   projectName: string;
   date: Date;
+  logPrefix?: string;
 }): Promise<Uint8Array> {
   return composeFromTemplate({
     layoutKey: opts.layoutStyle,
@@ -307,6 +351,7 @@ export async function composeBlogTopo(opts: {
     blogTitle: opts.blogTitle,
     projectName: opts.projectName,
     date: opts.date,
+    logPrefix: opts.logPrefix,
   });
 }
 

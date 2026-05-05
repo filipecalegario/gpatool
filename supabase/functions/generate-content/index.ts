@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { composeBlogTopo, composeFromTemplate, Image } from "./compose-blog-topo.ts";
+import { composeBlogTopo, composeFromTemplate } from "./compose-blog-topo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +9,27 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
+
+type ImageMode = "blog-only" | "carousel1-only" | "phase1";
+
+function resolveImageMode(value: unknown): ImageMode {
+  const raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
+  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" ? raw : "phase1";
+}
+
+function memApprox(): string {
+  try {
+    const m = Deno.memoryUsage?.();
+    return m ? ` heap=${Math.round(m.heapUsed / 1024 / 1024)}MB rss=${Math.round(m.rss / 1024 / 1024)}MB` : "";
+  } catch {
+    return "";
+  }
+}
+
+function logStep(prefix: string, step: string, start?: number, extra = "") {
+  const elapsed = start ? ` ${Date.now() - start}ms` : "";
+  console.log(`${prefix} ${step}${elapsed}${extra}${memApprox()}`);
+}
 
 const COMM_STYLES: Record<string, string> = {
   style1: "Acessível e didático. Linguagem simples, exemplos do dia a dia, sem jargões.",
@@ -71,7 +92,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { interactionId, paperPaths } = await req.json();
+    const { interactionId, paperPaths, imageMode: requestedImageMode } = await req.json();
+    const imageMode = resolveImageMode(requestedImageMode);
+    const modePrefix = `[${imageMode}]`;
+    logStep(modePrefix, "start");
     if (!interactionId) throw new Error("interactionId required");
     if (Array.isArray(paperPaths) && paperPaths.length > 3) {
       throw new Error("Você pode enviar no máximo 3 artigos científicos por vez.");
@@ -272,61 +296,53 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       models: { text: "google/gemini-2.5-flash", image: "google/gemini-2.5-flash-image" },
     };
 
-    // Gerar imagens (best effort — se falhar imagem individual, segue)
-    const layoutHint =
-      prefs?.layout_style === "style2"
-        ? "bold editorial style with deep navy and warm coral accents, sharp geometric shapes"
-        : "soft pastel mint and cream colors with organic curved shapes, minimal modern aesthetic";
-
-    type ImgJob = { name: string; prompt: string; aspect: string };
-    const carouselAndStories: ImgJob[] = [
-      // Slide 1 do carrossel é composto via template (FASE 2) — pula i===0
-      ...pack.carousel_image_prompts.slice(0, 4).map((p: string, i: number) => ({
-        name: `02-carrossel-${i + 1}-4x5.png`,
-        prompt: `${p}. Background only for an Instagram carousel slide, 4:5, ${layoutHint}, leave large empty central area for text overlay, no text.`,
-        aspect: "4:5",
-      })).filter((_, i) => i !== 0),
-      { name: "03-stories-9x16.png", prompt: `${pack.stories_image_prompt}. Background for Instagram Stories, 9:16, ${layoutHint}, leave space for headline overlay, no text.`, aspect: "9:16" },
-    ];
-
+    // Gerar somente as imagens alvo deste ciclo de estabilização.
     const folder = `${interaction.user_id}/${interactionId}`;
     const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
 
+    async function uploadPng(path: string, bytes: Uint8Array, prefix: string) {
+      const tUpload = Date.now();
+      let blob: Blob | null = new Blob([bytes], { type: "image/png" });
+      const { error } = await supabase.storage
+        .from("generated-content")
+        .upload(path, blob, { upsert: true, contentType: "image/png" });
+      blob = null;
+      if (error) throw error;
+      logStep(prefix, "upload", tUpload, ` bytes=${bytes.length}`);
+    }
+
     // ---- BLOG TOPO 16:9 + CARROSSEL-1 4:5 via template ----
-    // Estratégia de memória:
-    //  1) Gera ilustração 1x, decodifica 1x, reusa o mesmo Image em ambas as composições.
-    //  2) Após cada composição: faz upload, descarta os bytes do PNG resultante.
-    //  3) Após o último uso, libera o Image compartilhado para o GC.
-    let sharedIlluImg: InstanceType<typeof Image> | null = null;
+    // Estratégia leve: mantém no caller só o PNG comprimido da ilustração.
+    // Cada composição decodifica, aplica, descarta a Image e só então carrega template/texto.
     const layoutStyle: "style1" | "style2" =
       prefs?.layout_style === "style2" ? "style2" : "style1";
-    try {
-      console.log("[blog-topo] step=1 generate illustration");
+    let imageFallback: string | null = null;
+    let illuBytes: Uint8Array | null = null;
+    if (imageMode === "blog-only" || imageMode === "carousel1-only" || imageMode === "phase1") {
+      logStep(modePrefix, "gerar ilustração");
       const t1 = Date.now();
       const illustrationPrompt = `${pack.blog_image_prompt}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
-      let illuBytes: Uint8Array | null = await generateImage(illustrationPrompt);
-      console.log(`[blog-topo] illustration bytes=${illuBytes.length} in ${Date.now() - t1}ms`);
-      sharedIlluImg = await Image.decode(illuBytes);
-      illuBytes = null; // libera os bytes PNG da ilustração
-      console.log(`[blog-topo] decoded ${sharedIlluImg.width}x${sharedIlluImg.height}`);
+      illuBytes = await generateImage(illustrationPrompt);
+      logStep(modePrefix, "ilustração gerada", t1, ` bytes=${illuBytes.length}`);
+    }
 
-      console.log("[blog-topo] step=2 compose");
+    if (imageMode === "blog-only" || imageMode === "phase1") {
+      const prefix = `${modePrefix} [blog-topo]`;
+      try {
+        if (!illuBytes) throw new Error("ilustração ausente");
+        logStep(prefix, "compor imagem final");
+        const tCompose = Date.now();
       let composed: Uint8Array | null = await composeBlogTopo({
         layoutStyle,
-        illustration: sharedIlluImg,
+          illustration: illuBytes,
         blogTitle: pack.blog_title,
         projectName: prefs?.project_name ?? "",
         date: new Date(),
+          logPrefix: prefix,
       });
-      console.log("[blog-topo] step=3 upload, bytes=", composed.length);
+        logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
       const path1 = `${folder}/01-blog-topo-16x9.png`;
-      const { error: upErr } = await supabase.storage
-        .from("generated-content")
-        .upload(path1, new Blob([composed], { type: "image/png" }), {
-          upsert: true,
-          contentType: "image/png",
-        });
-      if (upErr) throw upErr;
+        await uploadPng(path1, composed, prefix);
       composed = null; // libera buffer do PNG final
       filesToRecord.push({
         kind: "image",
@@ -334,37 +350,33 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         storage_path: path1,
         mime: "image/png",
       });
-      console.log("[blog-topo] step=4 done");
-    } catch (e) {
-      const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
-      console.error("[blog-topo] FAIL:", msg);
-      throw new Error(`Falha na composição do blog-topo: ${msg}`);
+        logStep(prefix, "liberar memória / done");
+      } catch (e) {
+        const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
+        console.error(`${prefix} FAIL:`, msg);
+        throw new Error(`Falha na composição do blog-topo: ${msg}`);
+      }
     }
 
-    // ---- CARROSSEL CARD 1 4:5 (FASE 2) — reusa o MESMO Image decodificado ----
-    try {
-      if (!sharedIlluImg) throw new Error("ilustração compartilhada ausente");
-      console.log("[carrossel-1] step=1 compose (reusando Image em memória)");
+    if (imageMode === "carousel1-only" || imageMode === "phase1") {
+      const prefix = `${modePrefix} [carrossel-1]`;
+      try {
+        if (!illuBytes) throw new Error("ilustração ausente");
+        logStep(prefix, "compor imagem final");
+        const tCompose = Date.now();
       const layoutKey = layoutStyle === "style2" ? "style2_carousel1" : "style1_carousel1";
       let composed: Uint8Array | null = await composeFromTemplate({
         layoutKey,
-        illustration: sharedIlluImg,
+          illustration: illuBytes,
         blogTitle: pack.blog_title,
         blogSubtitle: pack.blog_subtitle,
         projectName: prefs?.project_name ?? "",
         date: new Date(),
+          logPrefix: prefix,
       });
-      // libera ilustração compartilhada antes do upload — não é mais usada
-      sharedIlluImg = null;
-      console.log("[carrossel-1] step=2 upload, bytes=", composed.length);
+        logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
       const path2 = `${folder}/02-carrossel-1-4x5.png`;
-      const { error: upErr } = await supabase.storage
-        .from("generated-content")
-        .upload(path2, new Blob([composed], { type: "image/png" }), {
-          upsert: true,
-          contentType: "image/png",
-        });
-      if (upErr) throw upErr;
+        await uploadPng(path2, composed, prefix);
       composed = null;
       filesToRecord.push({
         kind: "image",
@@ -372,12 +384,24 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         storage_path: path2,
         mime: "image/png",
       });
-      console.log("[carrossel-1] step=3 done");
-    } catch (e) {
-      const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
-      console.error("[carrossel-1] FAIL:", msg);
-      throw new Error(`Falha na composição do carrossel-1: ${msg}`);
+        logStep(prefix, "liberar memória / done");
+      } catch (e) {
+        const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
+        console.error(`${prefix} FAIL:`, msg);
+        if (imageMode === "phase1") {
+          imageFallback = `phase1 fallback: carrossel-1 falhou; concluído somente com blog-topo. ${msg}`;
+          console.error(`${modePrefix} FALLBACK:`, imageFallback);
+        } else {
+          throw new Error(`Falha na composição do carrossel-1: ${msg}`);
+        }
+      }
     }
+    illuBytes = null;
+    logStep(modePrefix, "ilustração comprimida liberada");
+    (metadata as Record<string, unknown>).image_generation = {
+      mode: imageMode,
+      fallback: imageFallback,
+    };
 
     // Upload de docs
     const docs: [string, string, string][] = [
@@ -394,24 +418,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       if (error) throw error;
       filesToRecord.push({ kind: "document", filename, storage_path: path, mime });
     }
-
-    // Imagens
-    for (const job of carouselAndStories) {
-      try {
-        const bytes = await generateImage(job.prompt);
-        const path = `${folder}/${job.name}`;
-        const { error } = await supabase.storage
-          .from("generated-content")
-          .upload(path, new Blob([bytes], { type: "image/png" }), {
-            upsert: true,
-            contentType: "image/png",
-          });
-        if (error) throw error;
-        filesToRecord.push({ kind: "image", filename: job.name, storage_path: path, mime: "image/png" });
-      } catch (e) {
-        console.error("Image fail:", job.name, e);
-      }
-    }
+    logStep(modePrefix, "documentos enviados", undefined, ` files=${docs.length}`);
 
     // Registra no DB
     await supabase.from("interaction_files").insert(
@@ -440,7 +447,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     }
 
     return new Response(
-      JSON.stringify({ ok: true, files: filesToRecord.length, links }),
+      JSON.stringify({ ok: true, imageMode, imageFallback, files: filesToRecord.length, links }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (e) {
