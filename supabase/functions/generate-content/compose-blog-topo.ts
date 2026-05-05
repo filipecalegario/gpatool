@@ -264,7 +264,7 @@ export async function composeFromTemplate(opts: {
   const t0 = Date.now();
 
   const decodeIlluStart = Date.now();
-  const illuImg = opts.illustration instanceof Image
+  let illuImg: Image | null = opts.illustration instanceof Image
     ? opts.illustration
     : await Image.decode(opts.illustration);
   if (!(opts.illustration instanceof Image)) {
@@ -281,6 +281,7 @@ export async function composeFromTemplate(opts: {
     const { x, y } = toTopLeft(imgZone, spec.coordinateSystem);
     canvas.composite(fitted, x, y);
     fitted = null; // libera o clone redimensionado
+    illuImg = null; // libera a ilustração decodificada antes de template/texto/encode
     logStep(opts.logPrefix, "compor ilustração", tFit, ` area=${imgZone.width}x${imgZone.height}`);
   }
 
