@@ -219,16 +219,34 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       },
     };
 
-    const aiRes = await callAI(
-      [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: "Gere o pacote completo de conteúdos agora." },
-      ],
-      [tool],
-    );
-
-    const toolCall = aiRes.choices?.[0]?.message?.tool_calls?.[0];
-    if (!toolCall) throw new Error("AI did not return structured content");
+    const messagesForAI: unknown[] = [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: "Gere o pacote completo de conteúdos agora. Responda OBRIGATORIAMENTE chamando a função generate_content_pack." },
+    ];
+    let toolCall: { function: { arguments: string } } | undefined;
+    const MAX_ATTEMPTS = 3;
+    let lastErr = "";
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const tStart = Date.now();
+      try {
+        const aiRes = await callAI(messagesForAI, [tool]);
+        toolCall = aiRes.choices?.[0]?.message?.tool_calls?.[0];
+        if (toolCall) {
+          logStep(modePrefix, `callAI tentativa ${attempt} OK`, tStart);
+          break;
+        }
+        lastErr = "tool_calls vazio";
+        logStep(modePrefix, `callAI tentativa ${attempt} FAIL (${lastErr})`, tStart);
+      } catch (err) {
+        lastErr = err instanceof Error ? err.message : String(err);
+        logStep(modePrefix, `callAI tentativa ${attempt} ERROR (${lastErr})`, tStart);
+      }
+      if (attempt < MAX_ATTEMPTS) {
+        const backoff = 500 * Math.pow(2, attempt - 1);
+        await new Promise((r) => setTimeout(r, backoff));
+      }
+    }
+    if (!toolCall) throw new Error(`AI did not return structured content after ${MAX_ATTEMPTS} attempts: ${lastErr}`);
     const pack = JSON.parse(toolCall.function.arguments);
 
     // Sanitização: remove emojis e respeita limites de caracteres dos slides
