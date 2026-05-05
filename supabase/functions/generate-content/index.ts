@@ -356,6 +356,30 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         console.error(`${prefix} FAIL:`, msg);
         throw new Error(`Falha na composição do blog-topo: ${msg}`);
       }
+
+      if (imageMode === "blog-only") {
+        illuBytes = null;
+        logStep(modePrefix, "blog-only: encerrar early-return");
+        const path1 = `${folder}/01-blog-topo-16x9.png`;
+        const { data: signed } = await supabase.storage
+          .from("generated-content")
+          .createSignedUrl(path1, 60 * 60 * 24 * 7);
+        await supabase
+          .from("interactions")
+          .update({ status: "done" })
+          .eq("id", interactionId);
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            imageMode,
+            files: 1,
+            links: signed?.signedUrl
+              ? [{ name: "01-blog-topo-16x9.png", url: signed.signedUrl }]
+              : [],
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
     }
 
     if (imageMode === "carousel1-only" || imageMode === "phase1") {
