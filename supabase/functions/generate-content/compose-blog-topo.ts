@@ -186,12 +186,13 @@ async function drawText(
   zone: Zone,
   coordSys: string,
   text: string,
+  logPrefix?: string,
 ) {
   const ts = zone.textStyle!;
   const fb = zone.fitBehavior ?? {};
   const { x, y } = toTopLeft(zone, coordSys);
   const color = hexToRgba(ts.color);
-  const font = await getFont(ts.fontWeight ?? "400");
+  const font = await getFont(ts.fontWeight ?? "400", logPrefix);
   const lineHeightFactor = ts.lineHeight ?? 1.1;
   const allowWrap = fb.allowWrap ?? true;
   const minFs = fb.minFontSize ?? Math.max(10, Math.floor(ts.fontSize * 0.6));
@@ -257,35 +258,46 @@ export async function composeFromTemplate(opts: {
   blogSubtitle?: string;
   projectName: string;
   date: Date;
+  logPrefix?: string;
 }): Promise<Uint8Array> {
   const spec = LAYOUTS[opts.layoutKey] as unknown as LayoutSpec;
   const t0 = Date.now();
 
+  const decodeIlluStart = Date.now();
   const illuImg = opts.illustration instanceof Image
     ? opts.illustration
     : await Image.decode(opts.illustration);
+  if (!(opts.illustration instanceof Image)) {
+    logStep(opts.logPrefix, "decodificar ilustração", decodeIlluStart, ` ${illuImg.width}x${illuImg.height}`);
+  }
 
   const canvas = new Image(spec.canvas.width, spec.canvas.height);
   canvas.fill(0xffffffff);
 
   const imgZone = spec.zones.find((z) => z.type === "image");
   if (imgZone) {
+    const tFit = Date.now();
     let fitted: Image | null = coverFitClone(illuImg, imgZone.width, imgZone.height);
     const { x, y } = toTopLeft(imgZone, spec.coordinateSystem);
     canvas.composite(fitted, x, y);
     fitted = null; // libera o clone redimensionado
+    logStep(opts.logPrefix, "compor ilustração", tFit, ` area=${imgZone.width}x${imgZone.height}`);
   }
 
   // Carrega template, decodifica, compõe e descarta — bytes e Image são GC-eligible
   {
-    let tplBytes: Uint8Array | null = await loadTemplateBytes(spec.templateImage);
+    let tplBytes: Uint8Array | null = await loadTemplateBytes(spec.templateImage, opts.logPrefix);
+    const tDecodeTpl = Date.now();
     let tpl: Image | null = await Image.decode(tplBytes);
+    logStep(opts.logPrefix, "decodificar template", tDecodeTpl, ` ${tpl.width}x${tpl.height}`);
     tplBytes = null; // libera bytes do PNG comprimido (~ Base64 já foi)
     if (tpl.width !== spec.canvas.width || tpl.height !== spec.canvas.height) {
       tpl.resize(spec.canvas.width, spec.canvas.height);
     }
+    const tTpl = Date.now();
     canvas.composite(tpl, 0, 0);
     tpl = null; // libera buffer do template (~canvas.w*canvas.h*4 bytes)
+    logStep(opts.logPrefix, "compor template e liberar", tTpl);
   }
 
   const dateStr = opts.date.toLocaleDateString("pt-BR", {
@@ -310,11 +322,13 @@ export async function composeFromTemplate(opts: {
       continue;
     }
     if (!text) continue;
-    await drawText(canvas, zone, spec.coordinateSystem, text);
+    await drawText(canvas, zone, spec.coordinateSystem, text, opts.logPrefix);
   }
 
+  const tEncode = Date.now();
   const out = await canvas.encode();
-  console.log(`[compose ${opts.layoutKey}] ${spec.canvas.width}x${spec.canvas.height} done in ${Date.now() - t0}ms, out=${out.length}b`);
+  logStep(opts.logPrefix, "exportar PNG", tEncode, ` out=${out.length}b`);
+  console.log(`${opts.logPrefix ?? `[compose ${opts.layoutKey}]`} composição final ${spec.canvas.width}x${spec.canvas.height} ${Date.now() - t0}ms out=${out.length}b${memApprox()}`);
   return out;
 }
 
@@ -325,6 +339,7 @@ export async function composeBlogTopo(opts: {
   blogTitle: string;
   projectName: string;
   date: Date;
+  logPrefix?: string;
 }): Promise<Uint8Array> {
   return composeFromTemplate({
     layoutKey: opts.layoutStyle,
@@ -332,6 +347,7 @@ export async function composeBlogTopo(opts: {
     blogTitle: opts.blogTitle,
     projectName: opts.projectName,
     date: opts.date,
+    logPrefix: opts.logPrefix,
   });
 }
 
