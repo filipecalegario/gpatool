@@ -332,9 +332,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     // ---- BLOG TOPO 16:9 + CARROSSEL-1 4:5 via template ----
     // Estratégia leve: mantém no caller só o PNG comprimido da ilustração.
     // Cada composição decodifica, aplica, descarta a Image e só então carrega template/texto.
-    const layoutStyle: "style1" | "style2" = imageMode === "phase2"
-      ? "style1"
-      : (prefs?.layout_style === "style2" ? "style2" : "style1");
+    const layoutStyle: "style1" | "style2" = prefs?.layout_style === "style2" ? "style2" : "style1";
     let imageFallback: string | null = null;
     let illuBytes: Uint8Array | null = null;
     if (imageMode === "blog-only" || imageMode === "carousel1-only" || imageMode === "phase1" || imageMode === "phase2") {
