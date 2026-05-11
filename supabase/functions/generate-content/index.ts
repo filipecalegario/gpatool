@@ -485,7 +485,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
           let supportBytes: Uint8Array | null = await makeSupportIllustration("carrossel-2", 1);
           const tCompose = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: "style1_carousel2",
+            layoutKey: layoutStyle === "style2" ? "style2_carousel2" : "style1_carousel2",
             illustration: supportBytes,
             blogTitle: pack.blog_title,
             projectName: prefs?.project_name ?? "",
@@ -514,7 +514,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
           let supportBytes: Uint8Array | null = await makeSupportIllustration("carrossel-3", 2);
           const tCompose = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: "style1_carousel3",
+            layoutKey: layoutStyle === "style2" ? "style2_carousel3" : "style1_carousel3",
             illustration: supportBytes,
             blogTitle: pack.blog_title,
             projectName: prefs?.project_name ?? "",
@@ -543,7 +543,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
           if (!illuBytes) throw new Error("ilustração principal ausente");
           const tCompose = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: "style1_carousel4",
+            layoutKey: layoutStyle === "style2" ? "style2_carousel4" : "style1_carousel4",
             illustration: illuBytes,
             blogTitle: pack.blog_title,
             projectName: prefs?.project_name ?? "",
