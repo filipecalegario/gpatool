@@ -48,6 +48,15 @@ async function loadTemplateBytes(name: string, logPrefix?: string): Promise<Uint
     case "style2_02-carrossel-1-4x5.png":
       mod = await import("./templates/style2_02-carrossel-1-4x5.png.ts");
       break;
+    case "style1_02-carrossel-2-4x5.png":
+      mod = await import("./templates/style1_02-carrossel-2-4x5.png.ts");
+      break;
+    case "style1_02-carrossel-3-4x5.png":
+      mod = await import("./templates/style1_02-carrossel-3-4x5.png.ts");
+      break;
+    case "style1_02-carrossel-4-4x5.png":
+      mod = await import("./templates/style1_02-carrossel-4-4x5.png.ts");
+      break;
     default:
       throw new Error(`Template desconhecido: ${name}`);
   }
@@ -252,6 +261,14 @@ async function drawText(
   }
 }
 
+export type ExtraTexts = {
+  slide2?: string;
+  slide3_p1?: string;
+  slide3_p2?: string;
+  main_title?: string;
+  references_summary?: string;
+};
+
 export async function composeFromTemplate(opts: {
   layoutKey: LayoutKey;
   // Aceita bytes brutos OU Image já decodificada (preferir Image para reuso)
@@ -261,6 +278,7 @@ export async function composeFromTemplate(opts: {
   projectName: string;
   date: Date;
   logPrefix?: string;
+  texts?: ExtraTexts;
 }): Promise<Uint8Array> {
   const spec = LAYOUTS[opts.layoutKey] as unknown as LayoutSpec;
   const t0 = Date.now();
@@ -308,22 +326,42 @@ export async function composeFromTemplate(opts: {
     day: "2-digit", month: "2-digit", year: "numeric",
   });
   const safeProject = clampChars(opts.projectName?.trim() || "—", 35, true);
+  const xt = opts.texts ?? {};
 
   for (const zone of spec.zones) {
     if (zone.type !== "text") continue;
     let text = "";
-    if (zone.source === "blog_mural.title") {
-      text = clampChars(opts.blogTitle, zone.maxChars, false);
-    } else if (zone.source === "blog_mural.subtitle") {
-      text = clampChars(opts.blogSubtitle ?? "", zone.maxChars, false);
-    } else if (zone.source === "project_name_and_date" || zone.format) {
-      const pnMax = zone.constraints?.projectNameMaxChars ?? 35;
-      const pn = clampChars(safeProject, pnMax, true);
-      text = (zone.format ?? "{{project_name}}, {{date}}")
-        .replace("{{project_name}}", pn)
-        .replace("{{date}}", dateStr);
-    } else {
-      continue;
+    switch (zone.source) {
+      case "blog_mural.title":
+      case "blog_mural.main_title":
+        text = clampChars(xt.main_title ?? opts.blogTitle, zone.maxChars, false);
+        break;
+      case "blog_mural.subtitle":
+        text = clampChars(opts.blogSubtitle ?? "", zone.maxChars, false);
+        break;
+      case "blog_mural.slide2":
+        text = clampChars(xt.slide2 ?? "", zone.maxChars, false);
+        break;
+      case "blog_mural.slide3_paragraph1":
+        text = clampChars(xt.slide3_p1 ?? "", zone.maxChars, false);
+        break;
+      case "blog_mural.slide3_paragraph2":
+        text = clampChars(xt.slide3_p2 ?? "", zone.maxChars, false);
+        break;
+      case "blog_mural.references_summary":
+        text = clampChars(xt.references_summary ?? "", zone.maxChars, false);
+        break;
+      case "project_name_and_date":
+      default:
+        if (zone.source === "project_name_and_date" || zone.format) {
+          const pnMax = zone.constraints?.projectNameMaxChars ?? 35;
+          const pn = clampChars(safeProject, pnMax, true);
+          text = (zone.format ?? "{{project_name}}, {{date}}")
+            .replace("{{project_name}}", pn)
+            .replace("{{date}}", dateStr);
+        } else {
+          continue;
+        }
     }
     if (!text) continue;
     await drawText(canvas, zone, spec.coordinateSystem, text, opts.logPrefix);

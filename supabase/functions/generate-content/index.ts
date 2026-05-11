@@ -10,11 +10,11 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
 
-type ImageMode = "blog-only" | "carousel1-only" | "phase1";
+type ImageMode = "blog-only" | "carousel1-only" | "phase1" | "phase2";
 
 function resolveImageMode(value: unknown): ImageMode {
   const raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
-  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" ? raw : "phase1";
+  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" || raw === "phase2" ? raw : "phase1";
 }
 
 function memApprox(): string {
@@ -332,11 +332,12 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     // ---- BLOG TOPO 16:9 + CARROSSEL-1 4:5 via template ----
     // Estratégia leve: mantém no caller só o PNG comprimido da ilustração.
     // Cada composição decodifica, aplica, descarta a Image e só então carrega template/texto.
-    const layoutStyle: "style1" | "style2" =
-      prefs?.layout_style === "style2" ? "style2" : "style1";
+    const layoutStyle: "style1" | "style2" = imageMode === "phase2"
+      ? "style1"
+      : (prefs?.layout_style === "style2" ? "style2" : "style1");
     let imageFallback: string | null = null;
     let illuBytes: Uint8Array | null = null;
-    if (imageMode === "blog-only" || imageMode === "carousel1-only" || imageMode === "phase1") {
+    if (imageMode === "blog-only" || imageMode === "carousel1-only" || imageMode === "phase1" || imageMode === "phase2") {
       logStep(modePrefix, "gerar ilustração");
       const t1 = Date.now();
       const illustrationPrompt = `${pack.blog_image_prompt}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
@@ -344,7 +345,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       logStep(modePrefix, "ilustração gerada", t1, ` bytes=${illuBytes.length}`);
     }
 
-    if (imageMode === "blog-only" || imageMode === "phase1") {
+    if (imageMode === "blog-only" || imageMode === "phase1" || imageMode === "phase2") {
       const prefix = `${modePrefix} [blog-topo]`;
       try {
         if (!illuBytes) throw new Error("ilustração ausente");
@@ -400,7 +401,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       }
     }
 
-    if (imageMode === "carousel1-only" || imageMode === "phase1") {
+    if (imageMode === "carousel1-only" || imageMode === "phase1" || imageMode === "phase2") {
       const prefix = `${modePrefix} [carrossel-1]`;
       try {
         if (!illuBytes) throw new Error("ilustração ausente");
@@ -462,6 +463,110 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         );
       }
     }
+
+    // ---- PHASE 2 (Estilo 1): carrosséis 2, 3 e 4 ----
+    if (imageMode === "phase2") {
+      const carouselPrompts: string[] = Array.isArray(pack.carousel_image_prompts)
+        ? pack.carousel_image_prompts
+        : [];
+
+      // Helper local para gerar uma ilustração de apoio (slide 2 ou 3)
+      async function makeSupportIllustration(label: string, idx: number): Promise<Uint8Array> {
+        const base = carouselPrompts[idx] ?? pack.blog_image_prompt;
+        const prompt = `${base}. Editorial supporting illustration for ${label}, no text, no letters, balanced composition.`;
+        const t = Date.now();
+        const bytes = await generateImage(prompt);
+        logStep(`${modePrefix} [${label}]`, "ilustração de apoio gerada", t, ` bytes=${bytes.length}`);
+        return bytes;
+      }
+
+      // CARROSSEL 2 — nova ilustração + slide 2
+      {
+        const prefix = `${modePrefix} [carrossel-2]`;
+        try {
+          let supportBytes: Uint8Array | null = await makeSupportIllustration("carrossel-2", 1);
+          const tCompose = Date.now();
+          let composed: Uint8Array | null = await composeFromTemplate({
+            layoutKey: "style1_carousel2",
+            illustration: supportBytes,
+            blogTitle: pack.blog_title,
+            projectName: prefs?.project_name ?? "",
+            date: new Date(),
+            logPrefix: prefix,
+            texts: { slide2 },
+          });
+          supportBytes = null;
+          logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
+          const path = `${folder}/02-carrossel-2-4x5.png`;
+          await uploadPng(path, composed, prefix);
+          composed = null;
+          filesToRecord.push({ kind: "image", filename: "02-carrossel-2-4x5.png", storage_path: path, mime: "image/png" });
+          logStep(prefix, "liberar memória / done");
+        } catch (e) {
+          const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
+          console.error(`${prefix} FAIL:`, msg);
+          throw new Error(`Falha na composição do carrossel-2: ${msg}`);
+        }
+      }
+
+      // CARROSSEL 3 — nova ilustração + 2 parágrafos do slide 3
+      {
+        const prefix = `${modePrefix} [carrossel-3]`;
+        try {
+          let supportBytes: Uint8Array | null = await makeSupportIllustration("carrossel-3", 2);
+          const tCompose = Date.now();
+          let composed: Uint8Array | null = await composeFromTemplate({
+            layoutKey: "style1_carousel3",
+            illustration: supportBytes,
+            blogTitle: pack.blog_title,
+            projectName: prefs?.project_name ?? "",
+            date: new Date(),
+            logPrefix: prefix,
+            texts: { slide3_p1: s3p1, slide3_p2: s3p2 },
+          });
+          supportBytes = null;
+          logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
+          const path = `${folder}/02-carrossel-3-4x5.png`;
+          await uploadPng(path, composed, prefix);
+          composed = null;
+          filesToRecord.push({ kind: "image", filename: "02-carrossel-3-4x5.png", storage_path: path, mime: "image/png" });
+          logStep(prefix, "liberar memória / done");
+        } catch (e) {
+          const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
+          console.error(`${prefix} FAIL:`, msg);
+          throw new Error(`Falha na composição do carrossel-3: ${msg}`);
+        }
+      }
+
+      // CARROSSEL 4 — reusa a ilustração do blog-topo + título + resumo de fontes
+      {
+        const prefix = `${modePrefix} [carrossel-4]`;
+        try {
+          if (!illuBytes) throw new Error("ilustração principal ausente");
+          const tCompose = Date.now();
+          let composed: Uint8Array | null = await composeFromTemplate({
+            layoutKey: "style1_carousel4",
+            illustration: illuBytes,
+            blogTitle: pack.blog_title,
+            projectName: prefs?.project_name ?? "",
+            date: new Date(),
+            logPrefix: prefix,
+            texts: { main_title: pack.blog_title, references_summary: slide4Sources },
+          });
+          logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
+          const path = `${folder}/02-carrossel-4-4x5.png`;
+          await uploadPng(path, composed, prefix);
+          composed = null;
+          filesToRecord.push({ kind: "image", filename: "02-carrossel-4-4x5.png", storage_path: path, mime: "image/png" });
+          logStep(prefix, "liberar memória / done");
+        } catch (e) {
+          const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
+          console.error(`${prefix} FAIL:`, msg);
+          throw new Error(`Falha na composição do carrossel-4: ${msg}`);
+        }
+      }
+    }
+
     illuBytes = null;
     logStep(modePrefix, "ilustração comprimida liberada");
     (metadata as Record<string, unknown>).image_generation = {
