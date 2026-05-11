@@ -10,11 +10,11 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
 
-type ImageMode = "blog-only" | "carousel1-only" | "phase1";
+type ImageMode = "blog-only" | "carousel1-only" | "phase1" | "phase2";
 
 function resolveImageMode(value: unknown): ImageMode {
   const raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
-  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" ? raw : "phase1";
+  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" || raw === "phase2" ? raw : "phase1";
 }
 
 function memApprox(): string {
