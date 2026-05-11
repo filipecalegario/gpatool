@@ -332,9 +332,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     // ---- BLOG TOPO 16:9 + CARROSSEL-1 4:5 via template ----
     // Estratégia leve: mantém no caller só o PNG comprimido da ilustração.
     // Cada composição decodifica, aplica, descarta a Image e só então carrega template/texto.
-    const layoutStyle: "style1" | "style2" = imageMode === "phase2"
-      ? "style1"
-      : (prefs?.layout_style === "style2" ? "style2" : "style1");
+    const layoutStyle: "style1" | "style2" = prefs?.layout_style === "style2" ? "style2" : "style1";
     let imageFallback: string | null = null;
     let illuBytes: Uint8Array | null = null;
     if (imageMode === "blog-only" || imageMode === "carousel1-only" || imageMode === "phase1" || imageMode === "phase2") {
@@ -487,7 +485,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
           let supportBytes: Uint8Array | null = await makeSupportIllustration("carrossel-2", 1);
           const tCompose = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: "style1_carousel2",
+            layoutKey: layoutStyle === "style2" ? "style2_carousel2" : "style1_carousel2",
             illustration: supportBytes,
             blogTitle: pack.blog_title,
             projectName: prefs?.project_name ?? "",
@@ -516,7 +514,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
           let supportBytes: Uint8Array | null = await makeSupportIllustration("carrossel-3", 2);
           const tCompose = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: "style1_carousel3",
+            layoutKey: layoutStyle === "style2" ? "style2_carousel3" : "style1_carousel3",
             illustration: supportBytes,
             blogTitle: pack.blog_title,
             projectName: prefs?.project_name ?? "",
@@ -545,7 +543,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
           if (!illuBytes) throw new Error("ilustração principal ausente");
           const tCompose = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: "style1_carousel4",
+            layoutKey: layoutStyle === "style2" ? "style2_carousel4" : "style1_carousel4",
             illustration: illuBytes,
             blogTitle: pack.blog_title,
             projectName: prefs?.project_name ?? "",
