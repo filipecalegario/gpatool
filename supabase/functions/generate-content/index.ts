@@ -400,7 +400,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       }
     }
 
-    if (imageMode === "carousel1-only" || imageMode === "phase1") {
+    if (imageMode === "carousel1-only" || imageMode === "phase1" || imageMode === "phase2") {
       const prefix = `${modePrefix} [carrossel-1]`;
       try {
         if (!illuBytes) throw new Error("ilustração ausente");
