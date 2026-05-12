@@ -466,36 +466,24 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
 
     // ---- PHASE 2 (Estilo 1): carrosséis 2, 3 e 4 ----
     if (imageMode === "phase2") {
-      const carouselPrompts: string[] = Array.isArray(pack.carousel_image_prompts)
-        ? pack.carousel_image_prompts
-        : [];
+      // Escopo phase2: reusar a MESMA ilustração base em todos os cards
+      // (evita 2x generateImage adicionais que estouravam CPU/memória do worker).
+      if (!illuBytes) throw new Error("ilustração base ausente para phase2");
 
-      // Helper local para gerar uma ilustração de apoio (slide 2 ou 3)
-      async function makeSupportIllustration(label: string, idx: number): Promise<Uint8Array> {
-        const base = carouselPrompts[idx] ?? pack.blog_image_prompt;
-        const prompt = `${base}. Editorial supporting illustration for ${label}, no text, no letters, balanced composition.`;
-        const t = Date.now();
-        const bytes = await generateImage(prompt);
-        logStep(`${modePrefix} [${label}]`, "ilustração de apoio gerada", t, ` bytes=${bytes.length}`);
-        return bytes;
-      }
-
-      // CARROSSEL 2 — nova ilustração + slide 2
+      // CARROSSEL 2 — reusa ilustração base + slide 2
       {
         const prefix = `${modePrefix} [carrossel-2]`;
         try {
-          let supportBytes: Uint8Array | null = await makeSupportIllustration("carrossel-2", 1);
           const tCompose = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
             layoutKey: layoutStyle === "style2" ? "style2_carousel2" : "style1_carousel2",
-            illustration: supportBytes,
+            illustration: illuBytes,
             blogTitle: pack.blog_title,
             projectName: prefs?.project_name ?? "",
             date: new Date(),
             logPrefix: prefix,
             texts: { slide2 },
           });
-          supportBytes = null;
           logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
           const path = `${folder}/02-carrossel-2-4x5.png`;
           await uploadPng(path, composed, prefix);
@@ -509,22 +497,20 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         }
       }
 
-      // CARROSSEL 3 — nova ilustração + 2 parágrafos do slide 3
+      // CARROSSEL 3 — reusa ilustração base + 2 parágrafos do slide 3
       {
         const prefix = `${modePrefix} [carrossel-3]`;
         try {
-          let supportBytes: Uint8Array | null = await makeSupportIllustration("carrossel-3", 2);
           const tCompose = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
             layoutKey: layoutStyle === "style2" ? "style2_carousel3" : "style1_carousel3",
-            illustration: supportBytes,
+            illustration: illuBytes,
             blogTitle: pack.blog_title,
             projectName: prefs?.project_name ?? "",
             date: new Date(),
             logPrefix: prefix,
             texts: { slide3_p1: s3p1, slide3_p2: s3p2 },
           });
-          supportBytes = null;
           logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
           const path = `${folder}/02-carrossel-3-4x5.png`;
           await uploadPng(path, composed, prefix);
