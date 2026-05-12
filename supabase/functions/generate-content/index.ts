@@ -13,8 +13,10 @@ const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
 type ImageMode = "blog-only" | "carousel1-only" | "phase1" | "phase2";
 
 function resolveImageMode(value: unknown): ImageMode {
-  const raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
-  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" || raw === "phase2" ? raw : "phase1";
+  let raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
+  if (raw === "fase1") raw = "phase1";
+  if (raw === "fase2") raw = "phase2";
+  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" || raw === "phase2" ? raw : "phase2";
 }
 
 function memApprox(): string {
