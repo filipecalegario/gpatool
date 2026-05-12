@@ -10,7 +10,7 @@ export const Route = createFileRoute("/processing")({
   validateSearch: (search: Record<string, unknown>) => ({
     id: String(search.id ?? ""),
     paths: String(search.paths ?? ""),
-    imageMode: typeof search.imageMode === "string" ? search.imageMode : "phase1",
+    imageMode: typeof search.imageMode === "string" ? search.imageMode : "phase2",
   }),
   component: Processing,
 });
