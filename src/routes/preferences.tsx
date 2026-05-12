@@ -45,26 +45,40 @@ function Preferences() {
 
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
+    const loadInteractions = async () => {
+      const { data: list } = await supabase
+        .from("interactions")
+        .select("id, audience, status, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+      if (!cancelled) setInteractions(list ?? []);
+    };
     (async () => {
       const { data: prefs } = await supabase
         .from("preferences")
         .select("*")
         .eq("user_id", user.id)
         .maybeSingle();
-      if (prefs) {
+      if (prefs && !cancelled) {
         setProjectName(prefs.project_name ?? "");
         setProjectDetails(prefs.project_details ?? "");
         setBiases(prefs.biases_to_avoid ?? "");
         setLayoutStyle((prefs.layout_style as "style1" | "style2") ?? "style1");
         setCommStyle((prefs.communication_style as "style1" | "style2" | "style3") ?? "style1");
       }
-      const { data: list } = await supabase
-        .from("interactions")
-        .select("id, audience, status, created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-      setInteractions(list ?? []);
+      await loadInteractions();
     })();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadInteractions();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", loadInteractions);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", loadInteractions);
+    };
   }, [user]);
 
   const save = async () => {
