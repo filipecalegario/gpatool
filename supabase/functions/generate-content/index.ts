@@ -641,93 +641,47 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       }
     }
 
-    // ---- PHASE 2 (Estilo 1): carrosséis 2, 3 e 4 ----
+    // ---- PHASE 2 PREP: persist illustration + composition cache; carousels 2-4 vão em phase2a/phase2b ----
     if (imageMode === "phase2") {
-      // Escopo phase2: reusar a MESMA ilustração base em todos os cards
-      // (evita 2x generateImage adicionais que estouravam CPU/memória do worker).
-      if (!illuBytes) throw new Error("ilustração base ausente para phase2");
+      if (!illuBytes) throw new Error("ilustração base ausente para phase2 prep");
+      const illuPath = `${folder}/_illu.png`;
+      await uploadPng(illuPath, illuBytes, `${modePrefix} [persist-illu]`);
+      illuBytes = null;
 
-      // CARROSSEL 2 — reusa ilustração base + slide 2
-      {
-        const prefix = `${modePrefix} [carrossel-2]`;
-        try {
-          const tCompose = Date.now();
-          let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: layoutStyle === "style2" ? "style2_carousel2" : "style1_carousel2",
-            illustration: illuBytes,
-            blogTitle: pack.blog_title,
-            projectName: prefs?.project_name ?? "",
-            date: new Date(),
-            logPrefix: prefix,
-            texts: { slide2 },
-          });
-          logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
-          const path = `${folder}/02-carrossel-2-4x5.png`;
-          await uploadPng(path, composed, prefix);
-          composed = null;
-          filesToRecord.push({ kind: "image", filename: "02-carrossel-2-4x5.png", storage_path: path, mime: "image/png" });
-          logStep(prefix, "liberar memória / done");
-        } catch (e) {
-          const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
-          console.error(`${prefix} FAIL:`, msg);
-          throw new Error(`Falha na composição do carrossel-2: ${msg}`);
-        }
-      }
+      const compositionCache = {
+        layoutStyle,
+        blog_title: pack.blog_title,
+        slide2,
+        s3p1,
+        s3p2,
+        slide4Sources,
+        illustration_path: illuPath,
+      };
+      const docPack = { blogDoc, socialDoc, tipsDoc };
+      (metadata as Record<string, unknown>).composition_cache = compositionCache;
+      (metadata as Record<string, unknown>).doc_pack = docPack;
+      (metadata as Record<string, unknown>).image_generation = { mode: imageMode, fallback: imageFallback };
 
-      // CARROSSEL 3 — reusa ilustração base + 2 parágrafos do slide 3
-      {
-        const prefix = `${modePrefix} [carrossel-3]`;
-        try {
-          const tCompose = Date.now();
-          let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: layoutStyle === "style2" ? "style2_carousel3" : "style1_carousel3",
-            illustration: illuBytes,
-            blogTitle: pack.blog_title,
-            projectName: prefs?.project_name ?? "",
-            date: new Date(),
-            logPrefix: prefix,
-            texts: { slide3_p1: s3p1, slide3_p2: s3p2 },
-          });
-          logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
-          const path = `${folder}/02-carrossel-3-4x5.png`;
-          await uploadPng(path, composed, prefix);
-          composed = null;
-          filesToRecord.push({ kind: "image", filename: "02-carrossel-3-4x5.png", storage_path: path, mime: "image/png" });
-          logStep(prefix, "liberar memória / done");
-        } catch (e) {
-          const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
-          console.error(`${prefix} FAIL:`, msg);
-          throw new Error(`Falha na composição do carrossel-3: ${msg}`);
-        }
-      }
-
-      // CARROSSEL 4 — reusa a ilustração do blog-topo + título + resumo de fontes
-      {
-        const prefix = `${modePrefix} [carrossel-4]`;
-        try {
-          if (!illuBytes) throw new Error("ilustração principal ausente");
-          const tCompose = Date.now();
-          let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: layoutStyle === "style2" ? "style2_carousel4" : "style1_carousel4",
-            illustration: illuBytes,
-            blogTitle: pack.blog_title,
-            projectName: prefs?.project_name ?? "",
-            date: new Date(),
-            logPrefix: prefix,
-            texts: { main_title: pack.blog_title, references_summary: slide4Sources },
-          });
-          logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
-          const path = `${folder}/02-carrossel-4-4x5.png`;
-          await uploadPng(path, composed, prefix);
-          composed = null;
-          filesToRecord.push({ kind: "image", filename: "02-carrossel-4-4x5.png", storage_path: path, mime: "image/png" });
-          logStep(prefix, "liberar memória / done");
-        } catch (e) {
-          const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
-          console.error(`${prefix} FAIL:`, msg);
-          throw new Error(`Falha na composição do carrossel-4: ${msg}`);
-        }
-      }
+      await supabase.from("interaction_files").insert(
+        filesToRecord.map((f) => ({
+          interaction_id: interactionId,
+          user_id: interaction.user_id,
+          kind: f.kind,
+          filename: f.filename,
+          storage_path: f.storage_path,
+          mime_type: f.mime,
+        })),
+      );
+      await supabase.from("interactions").update({
+        status: "processing",
+        sources_used: pack.sources_used,
+        metadata,
+      }).eq("id", interactionId);
+      logStep(modePrefix, "phase2 PREP done — aguardando phase2a/phase2b", undefined, ` files=${filesToRecord.length}`);
+      return new Response(
+        JSON.stringify({ ok: true, imageMode, files: filesToRecord.length, next: ["phase2a", "phase2b"] }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     illuBytes = null;
