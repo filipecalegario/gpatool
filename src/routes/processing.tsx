@@ -47,16 +47,30 @@ function Processing() {
     triggered.current = true;
     (async () => {
       try {
-        const { data, error } = await supabase.functions.invoke("generate-content", {
-          body: { interactionId: id, paperPaths: paths.split("|").filter(Boolean), imageMode },
+        const paperPaths = paths.split("|").filter(Boolean);
+        // PHASE 2 PREP: blog-topo + carrossel-1 + persist illustration/cache
+        const r1 = await supabase.functions.invoke("generate-content", {
+          body: { interactionId: id, paperPaths, imageMode: "phase2" },
         });
-        if (error) throw error;
-        if (data?.error) throw new Error(data.error);
+        if (r1.error) throw r1.error;
+        if (r1.data?.error) throw new Error(r1.data.error);
+
+        // PHASE 2A: carrossel-2 + carrossel-3
+        const r2 = await supabase.functions.invoke("generate-content", {
+          body: { interactionId: id, imageMode: "phase2a" },
+        });
+        if (r2.error) throw r2.error;
+        if (r2.data?.error) throw new Error(r2.data.error);
+
+        // PHASE 2B: carrossel-4 + docs + finaliza
+        const r3 = await supabase.functions.invoke("generate-content", {
+          body: { interactionId: id, imageMode: "phase2b" },
+        });
+        if (r3.error) throw r3.error;
+        if (r3.data?.error) throw new Error(r3.data.error);
+
         try {
-          sessionStorage.setItem(
-            `gpa-links-${id}`,
-            JSON.stringify(data?.links ?? []),
-          );
+          sessionStorage.setItem(`gpa-links-${id}`, JSON.stringify(r3.data?.links ?? []));
         } catch { /* ignore quota */ }
         navigate({ to: "/success", search: { id } });
       } catch (err) {
