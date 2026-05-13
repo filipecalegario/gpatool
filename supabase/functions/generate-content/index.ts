@@ -10,13 +10,22 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
 
-type ImageMode = "blog-only" | "carousel1-only" | "phase1" | "phase2";
+type ImageMode =
+  | "blog-only"
+  | "carousel1-only"
+  | "phase1"
+  | "phase2"
+  | "phase2a"
+  | "phase2b";
 
 function resolveImageMode(value: unknown): ImageMode {
   let raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
   if (raw === "fase1") raw = "phase1";
   if (raw === "fase2") raw = "phase2";
-  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" || raw === "phase2" ? raw : "phase2";
+  if (raw === "fase2a") raw = "phase2a";
+  if (raw === "fase2b") raw = "phase2b";
+  const valid: ImageMode[] = ["blog-only", "carousel1-only", "phase1", "phase2", "phase2a", "phase2b"];
+  return (valid as string[]).includes(raw as string) ? (raw as ImageMode) : "phase2";
 }
 
 function memApprox(): string {
@@ -99,6 +108,174 @@ Deno.serve(async (req) => {
     const modePrefix = `[${imageMode}]`;
     logStep(modePrefix, "start");
     if (!interactionId) throw new Error("interactionId required");
+
+    // ============= CONTINUATION MODES (phase2a / phase2b) =============
+    // Cada uma roda em sua própria invocação para evitar WORKER_RESOURCE_LIMIT.
+    // Reusam: ilustração persistida + texto persistido (composition_cache no metadata).
+    if (imageMode === "phase2a" || imageMode === "phase2b") {
+      const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
+      logStep(modePrefix, "continuation: load context");
+      const { data: interaction, error: iErr } = await supabase
+        .from("interactions").select("*").eq("id", interactionId).single();
+      if (iErr) throw iErr;
+      const { data: prefs } = await supabase
+        .from("preferences").select("*").eq("user_id", interaction.user_id).maybeSingle();
+      const meta = (interaction.metadata ?? {}) as Record<string, unknown>;
+      const cache = meta.composition_cache as {
+        layoutStyle: "style1" | "style2";
+        blog_title: string;
+        slide2: string;
+        s3p1: string;
+        s3p2: string;
+        slide4Sources: string;
+        illustration_path: string;
+      } | undefined;
+      if (!cache) throw new Error("composition_cache ausente — execute phase2 primeiro");
+      const folder = `${interaction.user_id}/${interactionId}`;
+      logStep(modePrefix, "download ilustração persistida", undefined, ` path=${cache.illustration_path}`);
+      const tDl = Date.now();
+      const { data: illuBlob, error: dlErr } = await supabase.storage
+        .from("generated-content").download(cache.illustration_path);
+      if (dlErr || !illuBlob) throw new Error(`falha download ilustração: ${dlErr?.message}`);
+      let illuBytes: Uint8Array | null = new Uint8Array(await illuBlob.arrayBuffer());
+      logStep(modePrefix, "ilustração baixada", tDl, ` bytes=${illuBytes.length}`);
+
+      const layoutStyle = cache.layoutStyle;
+      const projectName = prefs?.project_name ?? "";
+      const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
+
+      async function uploadPng(path: string, bytes: Uint8Array, prefix: string) {
+        const t = Date.now();
+        const { error } = await supabase.storage.from("generated-content")
+          .upload(path, new Blob([bytes], { type: "image/png" }), { upsert: true, contentType: "image/png" });
+        if (error) throw error;
+        logStep(prefix, "upload", t, ` bytes=${bytes.length}`);
+      }
+
+      if (imageMode === "phase2a") {
+        // CARROSSEL 2
+        {
+          const prefix = `${modePrefix} [carrossel-2]`;
+          const t = Date.now();
+          let composed: Uint8Array | null = await composeFromTemplate({
+            layoutKey: layoutStyle === "style2" ? "style2_carousel2" : "style1_carousel2",
+            illustration: illuBytes!,
+            blogTitle: cache.blog_title,
+            projectName,
+            date: new Date(),
+            logPrefix: prefix,
+            texts: { slide2: cache.slide2 },
+          });
+          logStep(prefix, "composta", t, ` bytes=${composed.length}`);
+          const path = `${folder}/02-carrossel-2-4x5.png`;
+          await uploadPng(path, composed, prefix);
+          composed = null;
+          filesToRecord.push({ kind: "image", filename: "02-carrossel-2-4x5.png", storage_path: path, mime: "image/png" });
+        }
+        // CARROSSEL 3
+        {
+          const prefix = `${modePrefix} [carrossel-3]`;
+          const t = Date.now();
+          let composed: Uint8Array | null = await composeFromTemplate({
+            layoutKey: layoutStyle === "style2" ? "style2_carousel3" : "style1_carousel3",
+            illustration: illuBytes!,
+            blogTitle: cache.blog_title,
+            projectName,
+            date: new Date(),
+            logPrefix: prefix,
+            texts: { slide3_p1: cache.s3p1, slide3_p2: cache.s3p2 },
+          });
+          logStep(prefix, "composta", t, ` bytes=${composed.length}`);
+          const path = `${folder}/02-carrossel-3-4x5.png`;
+          await uploadPng(path, composed, prefix);
+          composed = null;
+          filesToRecord.push({ kind: "image", filename: "02-carrossel-3-4x5.png", storage_path: path, mime: "image/png" });
+        }
+        illuBytes = null;
+        await supabase.from("interaction_files").insert(
+          filesToRecord.map((f) => ({
+            interaction_id: interactionId, user_id: interaction.user_id,
+            kind: f.kind, filename: f.filename, storage_path: f.storage_path, mime_type: f.mime,
+          })),
+        );
+        logStep(modePrefix, "phase2a done", undefined, ` files=${filesToRecord.length}`);
+        return new Response(JSON.stringify({ ok: true, imageMode, files: filesToRecord.length }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      // imageMode === "phase2b"
+      // CARROSSEL 4
+      {
+        const prefix = `${modePrefix} [carrossel-4]`;
+        const t = Date.now();
+        let composed: Uint8Array | null = await composeFromTemplate({
+          layoutKey: layoutStyle === "style2" ? "style2_carousel4" : "style1_carousel4",
+          illustration: illuBytes!,
+          blogTitle: cache.blog_title,
+          projectName,
+          date: new Date(),
+          logPrefix: prefix,
+          texts: { main_title: cache.blog_title, references_summary: cache.slide4Sources },
+        });
+        logStep(prefix, "composta", t, ` bytes=${composed.length}`);
+        const path = `${folder}/02-carrossel-4-4x5.png`;
+        await uploadPng(path, composed, prefix);
+        composed = null;
+        filesToRecord.push({ kind: "image", filename: "02-carrossel-4-4x5.png", storage_path: path, mime: "image/png" });
+      }
+      illuBytes = null;
+
+      // Documentos finais (vêm do pack persistido em metadata)
+      const docPack = meta.doc_pack as {
+        blogDoc: string; socialDoc: string; tipsDoc: string;
+      } | undefined;
+      if (docPack) {
+        const docs: [string, string, string][] = [
+          ["blog-mural.doc", docPack.blogDoc, "application/msword"],
+          ["redes-sociais.doc", docPack.socialDoc, "application/msword"],
+          ["dicas.txt", docPack.tipsDoc, "text/plain"],
+          ["metadata.json", JSON.stringify(meta, null, 2), "application/json"],
+        ];
+        for (const [filename, content, mime] of docs) {
+          const p = `${folder}/${filename}`;
+          const { error } = await supabase.storage.from("generated-content")
+            .upload(p, new Blob([content], { type: mime }), { upsert: true, contentType: mime });
+          if (error) throw error;
+          filesToRecord.push({ kind: "document", filename, storage_path: p, mime });
+        }
+        logStep(modePrefix, "docs uploaded", undefined, ` count=${docs.length}`);
+      }
+
+      await supabase.from("interaction_files").insert(
+        filesToRecord.map((f) => ({
+          interaction_id: interactionId, user_id: interaction.user_id,
+          kind: f.kind, filename: f.filename, storage_path: f.storage_path, mime_type: f.mime,
+        })),
+      );
+
+      // Limpa ilustração temporária (best-effort)
+      try {
+        await supabase.storage.from("generated-content").remove([cache.illustration_path]);
+      } catch { /* ignore */ }
+
+      await supabase.from("interactions")
+        .update({ status: "done" }).eq("id", interactionId);
+
+      // Coleta TODOS os arquivos da interação para o response final
+      const { data: allFiles } = await supabase.from("interaction_files")
+        .select("filename, storage_path").eq("interaction_id", interactionId);
+      const links: { name: string; url: string }[] = [];
+      for (const f of allFiles ?? []) {
+        const { data: signed } = await supabase.storage
+          .from("generated-content").createSignedUrl(f.storage_path, 60 * 60 * 24 * 7);
+        if (signed?.signedUrl) links.push({ name: f.filename, url: signed.signedUrl });
+      }
+      logStep(modePrefix, "phase2b DONE", undefined, ` totalFiles=${links.length}`);
+      return new Response(JSON.stringify({ ok: true, imageMode, files: links.length, links }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    // ============= END CONTINUATION =============
+
     if (Array.isArray(paperPaths) && paperPaths.length > 3) {
       throw new Error("Você pode enviar no máximo 3 artigos científicos por vez.");
     }
@@ -464,93 +641,47 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       }
     }
 
-    // ---- PHASE 2 (Estilo 1): carrosséis 2, 3 e 4 ----
+    // ---- PHASE 2 PREP: persist illustration + composition cache; carousels 2-4 vão em phase2a/phase2b ----
     if (imageMode === "phase2") {
-      // Escopo phase2: reusar a MESMA ilustração base em todos os cards
-      // (evita 2x generateImage adicionais que estouravam CPU/memória do worker).
-      if (!illuBytes) throw new Error("ilustração base ausente para phase2");
+      if (!illuBytes) throw new Error("ilustração base ausente para phase2 prep");
+      const illuPath = `${folder}/_illu.png`;
+      await uploadPng(illuPath, illuBytes, `${modePrefix} [persist-illu]`);
+      illuBytes = null;
 
-      // CARROSSEL 2 — reusa ilustração base + slide 2
-      {
-        const prefix = `${modePrefix} [carrossel-2]`;
-        try {
-          const tCompose = Date.now();
-          let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: layoutStyle === "style2" ? "style2_carousel2" : "style1_carousel2",
-            illustration: illuBytes,
-            blogTitle: pack.blog_title,
-            projectName: prefs?.project_name ?? "",
-            date: new Date(),
-            logPrefix: prefix,
-            texts: { slide2 },
-          });
-          logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
-          const path = `${folder}/02-carrossel-2-4x5.png`;
-          await uploadPng(path, composed, prefix);
-          composed = null;
-          filesToRecord.push({ kind: "image", filename: "02-carrossel-2-4x5.png", storage_path: path, mime: "image/png" });
-          logStep(prefix, "liberar memória / done");
-        } catch (e) {
-          const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
-          console.error(`${prefix} FAIL:`, msg);
-          throw new Error(`Falha na composição do carrossel-2: ${msg}`);
-        }
-      }
+      const compositionCache = {
+        layoutStyle,
+        blog_title: pack.blog_title,
+        slide2,
+        s3p1,
+        s3p2,
+        slide4Sources,
+        illustration_path: illuPath,
+      };
+      const docPack = { blogDoc, socialDoc, tipsDoc };
+      (metadata as Record<string, unknown>).composition_cache = compositionCache;
+      (metadata as Record<string, unknown>).doc_pack = docPack;
+      (metadata as Record<string, unknown>).image_generation = { mode: imageMode, fallback: imageFallback };
 
-      // CARROSSEL 3 — reusa ilustração base + 2 parágrafos do slide 3
-      {
-        const prefix = `${modePrefix} [carrossel-3]`;
-        try {
-          const tCompose = Date.now();
-          let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: layoutStyle === "style2" ? "style2_carousel3" : "style1_carousel3",
-            illustration: illuBytes,
-            blogTitle: pack.blog_title,
-            projectName: prefs?.project_name ?? "",
-            date: new Date(),
-            logPrefix: prefix,
-            texts: { slide3_p1: s3p1, slide3_p2: s3p2 },
-          });
-          logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
-          const path = `${folder}/02-carrossel-3-4x5.png`;
-          await uploadPng(path, composed, prefix);
-          composed = null;
-          filesToRecord.push({ kind: "image", filename: "02-carrossel-3-4x5.png", storage_path: path, mime: "image/png" });
-          logStep(prefix, "liberar memória / done");
-        } catch (e) {
-          const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
-          console.error(`${prefix} FAIL:`, msg);
-          throw new Error(`Falha na composição do carrossel-3: ${msg}`);
-        }
-      }
-
-      // CARROSSEL 4 — reusa a ilustração do blog-topo + título + resumo de fontes
-      {
-        const prefix = `${modePrefix} [carrossel-4]`;
-        try {
-          if (!illuBytes) throw new Error("ilustração principal ausente");
-          const tCompose = Date.now();
-          let composed: Uint8Array | null = await composeFromTemplate({
-            layoutKey: layoutStyle === "style2" ? "style2_carousel4" : "style1_carousel4",
-            illustration: illuBytes,
-            blogTitle: pack.blog_title,
-            projectName: prefs?.project_name ?? "",
-            date: new Date(),
-            logPrefix: prefix,
-            texts: { main_title: pack.blog_title, references_summary: slide4Sources },
-          });
-          logStep(prefix, "imagem composta", tCompose, ` bytes=${composed.length}`);
-          const path = `${folder}/02-carrossel-4-4x5.png`;
-          await uploadPng(path, composed, prefix);
-          composed = null;
-          filesToRecord.push({ kind: "image", filename: "02-carrossel-4-4x5.png", storage_path: path, mime: "image/png" });
-          logStep(prefix, "liberar memória / done");
-        } catch (e) {
-          const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e);
-          console.error(`${prefix} FAIL:`, msg);
-          throw new Error(`Falha na composição do carrossel-4: ${msg}`);
-        }
-      }
+      await supabase.from("interaction_files").insert(
+        filesToRecord.map((f) => ({
+          interaction_id: interactionId,
+          user_id: interaction.user_id,
+          kind: f.kind,
+          filename: f.filename,
+          storage_path: f.storage_path,
+          mime_type: f.mime,
+        })),
+      );
+      await supabase.from("interactions").update({
+        status: "processing",
+        sources_used: pack.sources_used,
+        metadata,
+      }).eq("id", interactionId);
+      logStep(modePrefix, "phase2 PREP done — aguardando phase2a/phase2b", undefined, ` files=${filesToRecord.length}`);
+      return new Response(
+        JSON.stringify({ ok: true, imageMode, files: filesToRecord.length, next: ["phase2a", "phase2b"] }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     illuBytes = null;
