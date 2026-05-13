@@ -10,13 +10,22 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
 
-type ImageMode = "blog-only" | "carousel1-only" | "phase1" | "phase2";
+type ImageMode =
+  | "blog-only"
+  | "carousel1-only"
+  | "phase1"
+  | "phase2"
+  | "phase2a"
+  | "phase2b";
 
 function resolveImageMode(value: unknown): ImageMode {
   let raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
   if (raw === "fase1") raw = "phase1";
   if (raw === "fase2") raw = "phase2";
-  return raw === "blog-only" || raw === "carousel1-only" || raw === "phase1" || raw === "phase2" ? raw : "phase2";
+  if (raw === "fase2a") raw = "phase2a";
+  if (raw === "fase2b") raw = "phase2b";
+  const valid: ImageMode[] = ["blog-only", "carousel1-only", "phase1", "phase2", "phase2a", "phase2b"];
+  return (valid as string[]).includes(raw as string) ? (raw as ImageMode) : "phase2";
 }
 
 function memApprox(): string {
