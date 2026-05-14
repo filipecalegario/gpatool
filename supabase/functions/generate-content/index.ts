@@ -101,6 +101,11 @@ async function generateImage(prompt: string): Promise<Uint8Array> {
   return Uint8Array.from(atob(dataUrl), (c) => c.charCodeAt(0));
 }
 
+// Sufixo padrão aplicado a todo prompt de ilustração (sem texto, 1:1, centralizado).
+function buildImagePrompt(base: string): string {
+  return `${base}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -132,20 +137,43 @@ Deno.serve(async (req) => {
         s3p2: string;
         slide4Sources: string;
         illustration_path: string;
+        carousel_prompts?: string[];
       } | undefined;
       if (!cache) throw new Error("composition_cache ausente — execute phase2 primeiro");
       const folder = `${interaction.user_id}/${interactionId}`;
-      logStep(modePrefix, "download ilustração persistida", undefined, ` path=${cache.illustration_path}`);
-      const tDl = Date.now();
-      const { data: illuBlob, error: dlErr } = await supabase.storage
-        .from("generated-content").download(cache.illustration_path);
-      if (dlErr || !illuBlob) throw new Error(`falha download ilustração: ${dlErr?.message}`);
-      let illuBytes: Uint8Array | null = new Uint8Array(await illuBlob.arrayBuffer());
-      logStep(modePrefix, "ilustração baixada", tDl, ` bytes=${illuBytes.length}`);
-
       const layoutStyle = cache.layoutStyle;
       const projectName = prefs?.project_name ?? "";
       const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
+
+      // Cada fase gera a SUA própria ilustração a partir do prompt persistido.
+      // Se a geração falhar, cai de volta para a ilustração do blog (_illu.png),
+      // baixada sob demanda e apenas uma vez.
+      let _fallbackIllu: Uint8Array | null = null;
+      async function loadFallbackIllu(): Promise<Uint8Array> {
+        if (_fallbackIllu) return _fallbackIllu;
+        const tDl = Date.now();
+        const { data: blob, error } = await supabase.storage
+          .from("generated-content").download(cache!.illustration_path);
+        if (error || !blob) throw new Error(`falha download ilustração fallback: ${error?.message}`);
+        _fallbackIllu = new Uint8Array(await blob.arrayBuffer());
+        logStep(modePrefix, "ilustração fallback baixada", tDl, ` bytes=${_fallbackIllu.length}`);
+        return _fallbackIllu;
+      }
+      async function illustrationFor(promptIndex: number, prefix: string): Promise<Uint8Array> {
+        const prompt = cache!.carousel_prompts?.[promptIndex];
+        if (prompt) {
+          try {
+            const tImg = Date.now();
+            const bytes = await generateImage(buildImagePrompt(prompt));
+            logStep(prefix, "ilustração própria gerada", tImg, ` bytes=${bytes.length}`);
+            return bytes;
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : String(e);
+            logStep(prefix, `ilustração própria FALHOU, usando a do blog (${msg})`);
+          }
+        }
+        return await loadFallbackIllu();
+      }
 
       async function uploadPng(path: string, bytes: Uint8Array, prefix: string) {
         const t = Date.now();
@@ -159,10 +187,11 @@ Deno.serve(async (req) => {
         // CARROSSEL 2 (única composição desta invocação)
         {
           const prefix = `${modePrefix} [carrossel-2]`;
+          const illu = await illustrationFor(1, prefix);
           const t = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
             layoutKey: layoutStyle === "style2" ? "style2_carousel2" : "style1_carousel2",
-            illustration: illuBytes!,
+            illustration: illu,
             blogTitle: cache.blog_title,
             projectName,
             date: new Date(),
@@ -175,7 +204,6 @@ Deno.serve(async (req) => {
           composed = null;
           filesToRecord.push({ kind: "image", filename: "02-carrossel-2-4x5.png", storage_path: path, mime: "image/png" });
         }
-        illuBytes = null;
         await supabase.from("interaction_files").insert(
           filesToRecord.map((f) => ({
             interaction_id: interactionId, user_id: interaction.user_id,
@@ -191,10 +219,11 @@ Deno.serve(async (req) => {
         // CARROSSEL 3 (única composição desta invocação)
         {
           const prefix = `${modePrefix} [carrossel-3]`;
+          const illu = await illustrationFor(2, prefix);
           const t = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
             layoutKey: layoutStyle === "style2" ? "style2_carousel3" : "style1_carousel3",
-            illustration: illuBytes!,
+            illustration: illu,
             blogTitle: cache.blog_title,
             projectName,
             date: new Date(),
@@ -207,7 +236,6 @@ Deno.serve(async (req) => {
           composed = null;
           filesToRecord.push({ kind: "image", filename: "02-carrossel-3-4x5.png", storage_path: path, mime: "image/png" });
         }
-        illuBytes = null;
         await supabase.from("interaction_files").insert(
           filesToRecord.map((f) => ({
             interaction_id: interactionId, user_id: interaction.user_id,
@@ -223,10 +251,11 @@ Deno.serve(async (req) => {
       // CARROSSEL 4
       {
         const prefix = `${modePrefix} [carrossel-4]`;
+        const illu = await illustrationFor(3, prefix);
         const t = Date.now();
         let composed: Uint8Array | null = await composeFromTemplate({
           layoutKey: layoutStyle === "style2" ? "style2_carousel4" : "style1_carousel4",
-          illustration: illuBytes!,
+          illustration: illu,
           blogTitle: cache.blog_title,
           projectName,
           date: new Date(),
@@ -239,7 +268,6 @@ Deno.serve(async (req) => {
         composed = null;
         filesToRecord.push({ kind: "image", filename: "02-carrossel-4-4x5.png", storage_path: path, mime: "image/png" });
       }
-      illuBytes = null;
 
       // Documentos finais (vêm do pack persistido em metadata)
       const docPack = meta.doc_pack as {
@@ -598,12 +626,26 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
       const prefix = `${modePrefix} [carrossel-1]`;
       try {
         if (!illuBytes) throw new Error("ilustração ausente");
+        // Ilustração própria do carrossel-1 (fallback: ilustração do blog)
+        let c1Illu: Uint8Array = illuBytes;
+        const c1Prompt = pack.carousel_image_prompts?.[0];
+        if (c1Prompt) {
+          try {
+            const tImg = Date.now();
+            c1Illu = await generateImage(buildImagePrompt(c1Prompt));
+            logStep(prefix, "ilustração própria gerada", tImg, ` bytes=${c1Illu.length}`);
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : String(e);
+            logStep(prefix, `ilustração própria FALHOU, usando a do blog (${msg})`);
+            c1Illu = illuBytes;
+          }
+        }
         logStep(prefix, "compor imagem final");
         const tCompose = Date.now();
       const layoutKey = layoutStyle === "style2" ? "style2_carousel1" : "style1_carousel1";
       let composed: Uint8Array | null = await composeFromTemplate({
         layoutKey,
-          illustration: illuBytes,
+          illustration: c1Illu,
         blogTitle: pack.blog_title,
         blogSubtitle: pack.blog_subtitle,
         projectName: prefs?.project_name ?? "",
@@ -672,6 +714,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
         s3p2,
         slide4Sources,
         illustration_path: illuPath,
+        carousel_prompts: (pack.carousel_image_prompts as string[] | undefined) ?? [],
       };
       const docPack = { blogDoc, socialDoc, tipsDoc };
       (metadata as Record<string, unknown>).composition_cache = compositionCache;
