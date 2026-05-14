@@ -16,7 +16,8 @@ type ImageMode =
   | "phase1"
   | "phase2"
   | "phase2a"
-  | "phase2b";
+  | "phase2b"
+  | "phase2c";
 
 function resolveImageMode(value: unknown): ImageMode {
   let raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
@@ -24,7 +25,8 @@ function resolveImageMode(value: unknown): ImageMode {
   if (raw === "fase2") raw = "phase2";
   if (raw === "fase2a") raw = "phase2a";
   if (raw === "fase2b") raw = "phase2b";
-  const valid: ImageMode[] = ["blog-only", "carousel1-only", "phase1", "phase2", "phase2a", "phase2b"];
+  if (raw === "fase2c") raw = "phase2c";
+  const valid: ImageMode[] = ["blog-only", "carousel1-only", "phase1", "phase2", "phase2a", "phase2b", "phase2c"];
   return (valid as string[]).includes(raw as string) ? (raw as ImageMode) : "phase2";
 }
 
@@ -109,10 +111,11 @@ Deno.serve(async (req) => {
     logStep(modePrefix, "start");
     if (!interactionId) throw new Error("interactionId required");
 
-    // ============= CONTINUATION MODES (phase2a / phase2b) =============
-    // Cada uma roda em sua própria invocação para evitar WORKER_RESOURCE_LIMIT.
+    // ============= CONTINUATION MODES (phase2a / phase2c / phase2b) =============
+    // Cada uma roda em sua própria invocação para evitar WORKER_RESOURCE_LIMIT
+    // e estouro de CPU Time — UMA composição de imagem por invocação.
     // Reusam: ilustração persistida + texto persistido (composition_cache no metadata).
-    if (imageMode === "phase2a" || imageMode === "phase2b") {
+    if (imageMode === "phase2a" || imageMode === "phase2b" || imageMode === "phase2c") {
       const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
       logStep(modePrefix, "continuation: load context");
       const { data: interaction, error: iErr } = await supabase
@@ -153,7 +156,7 @@ Deno.serve(async (req) => {
       }
 
       if (imageMode === "phase2a") {
-        // CARROSSEL 2
+        // CARROSSEL 2 (única composição desta invocação)
         {
           const prefix = `${modePrefix} [carrossel-2]`;
           const t = Date.now();
@@ -172,7 +175,20 @@ Deno.serve(async (req) => {
           composed = null;
           filesToRecord.push({ kind: "image", filename: "02-carrossel-2-4x5.png", storage_path: path, mime: "image/png" });
         }
-        // CARROSSEL 3
+        illuBytes = null;
+        await supabase.from("interaction_files").insert(
+          filesToRecord.map((f) => ({
+            interaction_id: interactionId, user_id: interaction.user_id,
+            kind: f.kind, filename: f.filename, storage_path: f.storage_path, mime_type: f.mime,
+          })),
+        );
+        logStep(modePrefix, "phase2a done", undefined, ` files=${filesToRecord.length}`);
+        return new Response(JSON.stringify({ ok: true, imageMode, files: filesToRecord.length }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      if (imageMode === "phase2c") {
+        // CARROSSEL 3 (única composição desta invocação)
         {
           const prefix = `${modePrefix} [carrossel-3]`;
           const t = Date.now();
@@ -198,7 +214,7 @@ Deno.serve(async (req) => {
             kind: f.kind, filename: f.filename, storage_path: f.storage_path, mime_type: f.mime,
           })),
         );
-        logStep(modePrefix, "phase2a done", undefined, ` files=${filesToRecord.length}`);
+        logStep(modePrefix, "phase2c done", undefined, ` files=${filesToRecord.length}`);
         return new Response(JSON.stringify({ ok: true, imageMode, files: filesToRecord.length }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }

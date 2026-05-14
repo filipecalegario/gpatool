@@ -168,32 +168,45 @@ function coverFit(src: Image, w: number, h: number, canMutate: boolean): Image {
   return resized.crop(cx, cy, w, h);
 }
 
-async function wrapText(
-  text: string,
-  font: Uint8Array,
-  fontSize: number,
-  maxWidth: number,
-  color: number,
-): Promise<{ lines: Image[]; lineHeight: number }> {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = "";
-  for (const w of words) {
-    const trial = current ? `${current} ${w}` : w;
-    const test = await Image.renderText(font, fontSize, trial, color);
-    if (test.width <= maxWidth || !current) {
-      current = trial;
-    } else {
-      lines.push(current);
-      current = w;
-    }
+// ---------- MEDIÇÃO DE TEXTO (cache de larguras) ----------
+// imagescript não expõe API de medição; renderizar para medir é caro
+// (era o gargalo de CPU: O(palavras²) renderText × cada passo de fonte).
+// Estratégia: renderiza cada palavra UMA vez num tamanho de referência,
+// cacheia a largura, e como a largura escala ~linearmente com o fontSize,
+// toda a quebra de linha / shrink-to-fit vira aritmética. Só as linhas
+// finais são renderizadas de fato.
+const REF_FONT_SIZE = 64;
+// Cache por fonte (as fontes são singletons reusados entre invocações quentes).
+const _wordWidthCache = new WeakMap<Uint8Array, Map<string, number>>();
+
+async function measureWordRef(font: Uint8Array, word: string, color: number): Promise<number> {
+  let cache = _wordWidthCache.get(font);
+  if (!cache) {
+    cache = new Map();
+    _wordWidthCache.set(font, cache);
   }
-  if (current) lines.push(current);
-  const rendered: Image[] = [];
-  for (const ln of lines) {
-    rendered.push(await Image.renderText(font, fontSize, ln, color));
+  const hit = cache.get(word);
+  if (hit !== undefined) return hit;
+  const img = await Image.renderText(font, REF_FONT_SIZE, word, color);
+  cache.set(word, img.width);
+  return img.width;
+}
+
+async function measureSpaceRef(font: Uint8Array, color: number): Promise<number> {
+  const KEY = "__space__";
+  let cache = _wordWidthCache.get(font);
+  if (cache?.has(KEY)) return cache.get(KEY)!;
+  // largura do espaço ≈ render("n n") - 2·render("n"); calibra contra os
+  // side bearings somados na estimativa de linha.
+  const wPair = (await Image.renderText(font, REF_FONT_SIZE, "n n", color)).width;
+  const wSingle = (await Image.renderText(font, REF_FONT_SIZE, "n", color)).width;
+  const space = Math.max(1, wPair - 2 * wSingle);
+  if (!cache) {
+    cache = new Map();
+    _wordWidthCache.set(font, cache);
   }
-  return { lines: rendered, lineHeight: fontSize };
+  cache.set(KEY, space);
+  return space;
 }
 
 function clampChars(s: string, max?: number, ellipsis = false): string {
@@ -217,43 +230,83 @@ async function drawText(
   const allowWrap = fb.allowWrap ?? true;
   const minFs = fb.minFontSize ?? Math.max(10, Math.floor(ts.fontSize * 0.6));
 
-  let fs = ts.fontSize;
-  let wrapped: { lines: Image[]; lineHeight: number } | null = null;
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return;
 
-  while (fs >= minFs) {
-    if (allowWrap) {
-      wrapped = await wrapText(text, font, fs, zone.width, color);
-    } else {
-      const single = await Image.renderText(font, fs, text, color);
-      wrapped = { lines: [single], lineHeight: fs };
-    }
-    const totalH = Math.ceil(wrapped.lines.length * fs * lineHeightFactor);
-    const maxLineW = Math.max(...wrapped.lines.map((l) => l.width));
-    if (totalH <= zone.height && maxLineW <= zone.width) break;
-    fs -= 4; // passo maior para reduzir iterações
-    wrapped = null;
-  }
+  // Mede cada palavra UMA vez (no tamanho de referência) — depois é só aritmética.
+  const refWidths: number[] = [];
+  for (const w of words) refWidths.push(await measureWordRef(font, w, color));
+  const refSpace = await measureSpaceRef(font, color);
 
-  if (!wrapped) {
-    if (fb.ellipsis && !allowWrap) {
-      let t = text;
-      while (t.length > 1) {
-        t = t.slice(0, -1);
-        const r = await Image.renderText(font, minFs, t + "…", color);
-        if (r.width <= zone.width) {
-          wrapped = { lines: [r], lineHeight: minFs };
-          break;
-        }
+  // Quebra de linha puramente aritmética para um dado fontSize (sem renderizar).
+  function layoutAt(fs: number): { lines: string[]; maxLineW: number; totalH: number } {
+    const scale = fs / REF_FONT_SIZE;
+    const maxWidthRef = zone.width / scale;
+    const lines: string[] = [];
+    const lineWidthsRef: number[] = [];
+    let curWords: string[] = [];
+    let curW = 0;
+    for (let i = 0; i < words.length; i++) {
+      const ww = refWidths[i];
+      if (curWords.length === 0) {
+        curWords = [words[i]];
+        curW = ww;
+        continue;
+      }
+      const add = refSpace + ww;
+      if (allowWrap && curW + add > maxWidthRef) {
+        lines.push(curWords.join(" "));
+        lineWidthsRef.push(curW);
+        curWords = [words[i]];
+        curW = ww;
+      } else {
+        curWords.push(words[i]);
+        curW += add;
       }
     }
-    if (!wrapped) {
-      const single = await Image.renderText(font, minFs, text, color);
-      wrapped = { lines: [single], lineHeight: minFs };
+    if (curWords.length) {
+      lines.push(curWords.join(" "));
+      lineWidthsRef.push(curW);
+    }
+    const maxLineW = (lineWidthsRef.length ? Math.max(...lineWidthsRef) : 0) * scale;
+    const totalH = Math.ceil(lines.length * fs * lineHeightFactor);
+    return { lines, maxLineW, totalH };
+  }
+
+  // Shrink-to-fit: agora sem renderizar nada (só aritmética).
+  let fs = ts.fontSize;
+  let layout = layoutAt(fs);
+  while (fs > minFs && (layout.totalH > zone.height || layout.maxLineW > zone.width)) {
+    fs = Math.max(minFs, fs - 4);
+    layout = layoutAt(fs);
+  }
+
+  // Não coube nem no mínimo: aplica ellipsis (apenas linha única / sem wrap).
+  let finalLines = layout.lines;
+  if (
+    (layout.totalH > zone.height || layout.maxLineW > zone.width) &&
+    fb.ellipsis && !allowWrap
+  ) {
+    let t = text;
+    const scale = minFs / REF_FONT_SIZE;
+    while (t.length > 1) {
+      t = t.slice(0, -1);
+      const wRef = await measureWordRef(font, t + "…", color);
+      if (wRef * scale <= zone.width) {
+        finalLines = [t + "…"];
+        break;
+      }
     }
     fs = minFs;
   }
 
-  const totalH = Math.ceil(wrapped.lines.length * fs * lineHeightFactor);
+  // Renderiza SÓ as linhas finais (uma vez cada).
+  const rendered: Image[] = [];
+  for (const ln of finalLines) {
+    rendered.push(await Image.renderText(font, fs, ln, color));
+  }
+
+  const totalH = Math.ceil(rendered.length * fs * lineHeightFactor);
   let cursorY = y;
   if ((ts.verticalAlign ?? "top") === "middle") {
     cursorY = y + Math.floor((zone.height - totalH) / 2);
@@ -261,7 +314,7 @@ async function drawText(
     cursorY = y + (zone.height - totalH);
   }
 
-  for (const line of wrapped.lines) {
+  for (const line of rendered) {
     let lineX = x;
     if (ts.textAlign === "center") lineX = x + Math.floor((zone.width - line.width) / 2);
     else if (ts.textAlign === "right") lineX = x + (zone.width - line.width);

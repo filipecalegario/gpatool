@@ -55,12 +55,19 @@ function Processing() {
         if (r1.error) throw r1.error;
         if (r1.data?.error) throw new Error(r1.data.error);
 
-        // PHASE 2A: carrossel-2 + carrossel-3
+        // PHASE 2A: carrossel-2 (uma composição por invocação — evita estouro de CPU)
         const r2 = await supabase.functions.invoke("generate-content", {
           body: { interactionId: id, imageMode: "phase2a" },
         });
         if (r2.error) throw r2.error;
         if (r2.data?.error) throw new Error(r2.data.error);
+
+        // PHASE 2C: carrossel-3
+        const r2c = await supabase.functions.invoke("generate-content", {
+          body: { interactionId: id, imageMode: "phase2c" },
+        });
+        if (r2c.error) throw r2c.error;
+        if (r2c.data?.error) throw new Error(r2c.data.error);
 
         // PHASE 2B: carrossel-4 + docs + finaliza
         const r3 = await supabase.functions.invoke("generate-content", {
