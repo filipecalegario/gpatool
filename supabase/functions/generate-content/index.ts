@@ -481,7 +481,7 @@ Deno.serve(async (req) => {
     if (imageMode === "blog-only" || imageMode === "carousel1-only" || imageMode === "phase1" || imageMode === "phase2") {
       logStep(modePrefix, "gerar ilustração");
       const t1 = Date.now();
-      const illustrationPrompt = `${pack.blog_image_prompt}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
+      const illustrationPrompt = buildIllustrationPrompt(pack.blog_image_prompt);
       illuBytes = await generateImage(illustrationPrompt);
       logStep(modePrefix, "ilustração gerada", t1, ` bytes=${illuBytes.length}`);
     }
