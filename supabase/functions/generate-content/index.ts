@@ -1,5 +1,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { composeBlogTopo, composeFromTemplate } from "./compose-blog-topo.ts";
+import {
+  AUDIENCE_LABEL,
+  COMM_STYLES,
+  buildImagePrompt,
+  buildIllustrationPrompt,
+  buildSystemPrompt,
+  contentPackTool,
+  USER_TRIGGER_MESSAGE,
+} from "./prompts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
