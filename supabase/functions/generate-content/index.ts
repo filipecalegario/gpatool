@@ -53,17 +53,7 @@ function logStep(prefix: string, step: string, start?: number, extra = "") {
   console.log(`${prefix} ${step}${elapsed}${extra}${memApprox()}`);
 }
 
-const COMM_STYLES: Record<string, string> = {
-  style1: "Acessível e didático. Linguagem simples, exemplos do dia a dia, sem jargões.",
-  style2: "Acadêmico e formal. Tom técnico, respeitando termos da área, citações rigorosas.",
-  style3: "Provocativo e envolvente. Tom que estimula reflexão e debate, perguntas retóricas.",
-};
-
-const AUDIENCE_LABEL: Record<string, string> = {
-  geral: "público geral leigo",
-  especialista: "especialistas e pesquisadores da área",
-  impactado: "pessoas diretamente impactadas pelo tema",
-};
+// COMM_STYLES e AUDIENCE_LABEL agora vivem em ./prompts.ts
 
 async function callAI(messages: unknown[], tools?: unknown[]) {
   const body: Record<string, unknown> = {
