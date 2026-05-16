@@ -100,10 +100,7 @@ async function generateImage(prompt: string): Promise<Uint8Array> {
   return Uint8Array.from(atob(dataUrl), (c) => c.charCodeAt(0));
 }
 
-// Sufixo padrão aplicado a todo prompt de ilustração (sem texto, 1:1, centralizado).
-function buildImagePrompt(base: string): string {
-  return `${base}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
-}
+// buildImagePrompt agora vive em ./prompts.ts
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
