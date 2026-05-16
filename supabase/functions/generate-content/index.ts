@@ -1,5 +1,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { composeBlogTopo, composeFromTemplate } from "./compose-blog-topo.ts";
+import {
+  AUDIENCE_LABEL,
+  COMM_STYLES,
+  buildImagePrompt,
+  buildIllustrationPrompt,
+  buildSystemPrompt,
+  contentPackTool,
+  USER_TRIGGER_MESSAGE,
+} from "./prompts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -44,17 +53,7 @@ function logStep(prefix: string, step: string, start?: number, extra = "") {
   console.log(`${prefix} ${step}${elapsed}${extra}${memApprox()}`);
 }
 
-const COMM_STYLES: Record<string, string> = {
-  style1: "Acessível e didático. Linguagem simples, exemplos do dia a dia, sem jargões.",
-  style2: "Acadêmico e formal. Tom técnico, respeitando termos da área, citações rigorosas.",
-  style3: "Provocativo e envolvente. Tom que estimula reflexão e debate, perguntas retóricas.",
-};
-
-const AUDIENCE_LABEL: Record<string, string> = {
-  geral: "público geral leigo",
-  especialista: "especialistas e pesquisadores da área",
-  impactado: "pessoas diretamente impactadas pelo tema",
-};
+// COMM_STYLES e AUDIENCE_LABEL agora vivem em ./prompts.ts
 
 async function callAI(messages: unknown[], tools?: unknown[]) {
   const body: Record<string, unknown> = {
@@ -101,10 +100,7 @@ async function generateImage(prompt: string): Promise<Uint8Array> {
   return Uint8Array.from(atob(dataUrl), (c) => c.charCodeAt(0));
 }
 
-// Sufixo padrão aplicado a todo prompt de ilustração (sem texto, 1:1, centralizado).
-function buildImagePrompt(base: string): string {
-  return `${base}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
-}
+// buildImagePrompt agora vive em ./prompts.ts
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -361,90 +357,14 @@ Deno.serve(async (req) => {
     const audience = AUDIENCE_LABEL[interaction.audience];
     const projectInfo = `Projeto: ${prefs?.project_name ?? "—"}\nObjetivos: ${prefs?.project_details ?? "—"}\nVieses a evitar: ${prefs?.biases_to_avoid ?? "—"}`;
 
-    const systemPrompt = `Você é um assistente de divulgação científica brasileiro. Gere conteúdos a partir de papers científicos respeitando o estilo, vieses e público alvo.
+    const systemPrompt = buildSystemPrompt({ projectInfo, commStyle, audience, sourcesContext });
 
-${projectInfo}
-
-Estilo de comunicação: ${commStyle}
-Público-alvo: ${audience}
-
-Estudos disponíveis:
-${sourcesContext}
-
-Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode inferir pelos nomes/temas). Gere conteúdo coerente, sem inventar dados não plausíveis, e cite as fontes em ABNT no final dos textos longos.`;
-
-    // Extração estruturada via tool calling
-    const tool = {
-      type: "function",
-      function: {
-        name: "generate_content_pack",
-        description: "Pacote completo de conteúdos para divulgação científica.",
-        parameters: {
-          type: "object",
-          properties: {
-            sources_used: {
-              type: "array",
-              items: { type: "string" },
-              description: "Nomes dos papers selecionados (até 3).",
-            },
-            blog_title: { type: "string", description: "Título para blog (até 75 caracteres)" },
-            blog_subtitle: { type: "string", description: "Subtítulo (até 50 caracteres)" },
-            blog_text: { type: "string", description: "Texto principal (~4000 caracteres)" },
-            blog_sources_abnt: { type: "string", description: "Fontes em formato ABNT" },
-            social_post: { type: "string", description: "Descrição para post (até 800 caracteres)" },
-            carousel_slide2: {
-              type: "string",
-              description: "Slide 2 do carrossel: 1 parágrafo introdutório, no máximo 300 caracteres, SEM emojis, tom editorial. Introduz o conteúdo do blog de forma interessante e clara.",
-            },
-            carousel_slide3_p1: {
-              type: "string",
-              description: "Slide 3 do carrossel - parágrafo 1. SEM emojis. Aprofunda o conteúdo com dados/pontos relevantes.",
-            },
-            carousel_slide3_p2: {
-              type: "string",
-              description: "Slide 3 do carrossel - parágrafo 2. SEM emojis. Complementa o parágrafo 1. A SOMA dos dois parágrafos do slide 3 deve ter no máximo 485 caracteres.",
-            },
-            carousel_slide4_cta: {
-              type: "string",
-              description: "Slide 4 do carrossel: frase curta de encerramento/CTA, no máximo 75 caracteres, SEM emojis, terminando OBRIGATORIAMENTE com 'Link na Bio'.",
-            },
-            carousel_slide4_sources: {
-              type: "string",
-              description: "Slide 4 do carrossel: resumo curto das fontes utilizadas, sem links, no máximo 200 caracteres, SEM emojis.",
-            },
-            stories_text: { type: "string", description: "Texto para Stories" },
-            blog_image_prompt: { type: "string", description: "Prompt em inglês para imagem 16:9 do topo do blog (sem texto)" },
-            carousel_image_prompts: {
-              type: "array",
-              items: { type: "string" },
-              description: "4 prompts em inglês para fundos de carrossel 4:5.",
-            },
-            stories_image_prompt: { type: "string", description: "Prompt em inglês para fundo do Stories 9:16." },
-          },
-          required: [
-            "sources_used",
-            "blog_title",
-            "blog_subtitle",
-            "blog_text",
-            "blog_sources_abnt",
-            "social_post",
-            "carousel_slide2",
-            "carousel_slide3_p1",
-            "carousel_slide3_p2",
-            "carousel_slide4_cta",
-            "carousel_slide4_sources",
-            "stories_text",
-            "blog_image_prompt",
-            "carousel_image_prompts",
-            "stories_image_prompt",
-          ],
-        },
-      },
-    };
+    // Extração estruturada via tool calling (schema em ./prompts.ts)
+    const tool = contentPackTool;
 
     const messagesForAI: unknown[] = [
       { role: "system", content: systemPrompt },
-      { role: "user", content: "Gere o pacote completo de conteúdos agora. Responda OBRIGATORIAMENTE chamando a função generate_content_pack." },
+      { role: "user", content: USER_TRIGGER_MESSAGE },
     ];
     let toolCall: { function: { arguments: string } } | undefined;
     const MAX_ATTEMPTS = 3;
@@ -561,7 +481,7 @@ Selecione mentalmente até 3 estudos mais sinérgicos com o projeto (você pode 
     if (imageMode === "blog-only" || imageMode === "carousel1-only" || imageMode === "phase1" || imageMode === "phase2") {
       logStep(modePrefix, "gerar ilustração");
       const t1 = Date.now();
-      const illustrationPrompt = `${pack.blog_image_prompt}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
+      const illustrationPrompt = buildIllustrationPrompt(pack.blog_image_prompt);
       illuBytes = await generateImage(illustrationPrompt);
       logStep(modePrefix, "ilustração gerada", t1, ` bytes=${illuBytes.length}`);
     }
