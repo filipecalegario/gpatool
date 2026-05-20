@@ -79,17 +79,17 @@ export const contentPackTool = {
         carousel_slide2: {
           type: "string",
           description:
-            "Slide 2 do carrossel: 1 parágrafo introdutório, no máximo 300 caracteres, SEM emojis, tom editorial. Introduz o conteúdo do blog de forma interessante e clara.",
+            "Slide 2 do carrossel: 1 parágrafo introdutório, IDEAL entre 180 e 230 caracteres, máximo absoluto 250, SEM emojis, tom editorial. Introduz o conteúdo do blog de forma interessante e clara. OBRIGATÓRIO: terminar em frase completa, nunca cortar ideia no meio. Prefira textos mais curtos e completos a textos longos e cortados.",
         },
         carousel_slide3_p1: {
           type: "string",
           description:
-            "Slide 3 do carrossel - parágrafo 1. SEM emojis. Aprofunda o conteúdo com dados/pontos relevantes.",
+            "Slide 3 do carrossel - parágrafo 1. SEM emojis. Aprofunda o conteúdo com dados/pontos relevantes. IDEAL entre 140 e 180 caracteres. OBRIGATÓRIO: frase completa, sem cortar ideia.",
         },
         carousel_slide3_p2: {
           type: "string",
           description:
-            "Slide 3 do carrossel - parágrafo 2. SEM emojis. Complementa o parágrafo 1. A SOMA dos dois parágrafos do slide 3 deve ter no máximo 485 caracteres.",
+            "Slide 3 do carrossel - parágrafo 2. SEM emojis. Complementa o parágrafo 1. IDEAL entre 140 e 180 caracteres. A SOMA dos dois parágrafos do slide 3 deve ficar IDEALMENTE entre 300 e 360 caracteres, máximo absoluto 400. OBRIGATÓRIO: cada parágrafo deve terminar em frase completa, sem cortar ideia. Prefira sentido completo a ocupar todo o limite.",
         },
         carousel_slide4_cta: {
           type: "string",
@@ -99,7 +99,7 @@ export const contentPackTool = {
         carousel_slide4_sources: {
           type: "string",
           description:
-            "Slide 4 do carrossel: resumo curto das fontes utilizadas, sem links, no máximo 200 caracteres, SEM emojis.",
+            "Slide 4 do carrossel: resumo curto das fontes utilizadas, sem links, IDEAL entre 100 e 140 caracteres, máximo absoluto 160, SEM emojis. OBRIGATÓRIO: frase completa, sem cortar ideia. Prefira ser conciso a ocupar todo o limite.",
         },
         stories_text: { type: "string", description: "Texto para Stories" },
         blog_image_prompt: {
