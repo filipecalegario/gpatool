@@ -665,11 +665,13 @@ Deno.serve(async (req) => {
       const compositionCache = {
         layoutStyle,
         blog_title: pack.blog_title,
+        blog_subtitle: pack.blog_subtitle,
         slide2,
         s3p1,
         s3p2,
         slide4Sources,
         illustration_path: illuPath,
+        carousel1_path: `${folder}/02-carrossel-1-4x5.png`,
         carousel_prompts: (pack.carousel_image_prompts as string[] | undefined) ?? [],
       };
       const docPack = { blogDoc, socialDoc, tipsDoc };
