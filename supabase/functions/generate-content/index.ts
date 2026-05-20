@@ -267,17 +267,16 @@ Deno.serve(async (req) => {
         filesToRecord.push({ kind: "image", filename: "02-carrossel-4-4x5.png", storage_path: path, mime: "image/png" });
       }
 
-      // STORIES 9x16 — reusa a imagem final do carrossel-1 (não gera nova ilustração)
+      // STORIES 9x16 — reusa a MESMA ILUSTRAÇÃO do carrossel-1 (raw, antes da composição de textos)
       {
         const prefix = `${modePrefix} [stories]`;
         try {
-          const c1Path = cache.carousel1_path ?? `${folder}/02-carrossel-1-4x5.png`;
           const tDl = Date.now();
           const { data: blob, error: dlErr } = await supabase.storage
-            .from("generated-content").download(c1Path);
-          if (dlErr || !blob) throw new Error(`download carrossel-1 falhou: ${dlErr?.message}`);
+            .from("generated-content").download(cache.illustration_path);
+          if (dlErr || !blob) throw new Error(`download ilustração falhou: ${dlErr?.message}`);
           const c1Bytes = new Uint8Array(await blob.arrayBuffer());
-          logStep(prefix, "carrossel-1 baixado", tDl, ` bytes=${c1Bytes.length}`);
+          logStep(prefix, "ilustração baixada", tDl, ` bytes=${c1Bytes.length}`);
 
           const t = Date.now();
           let composed: Uint8Array | null = await composeFromTemplate({
