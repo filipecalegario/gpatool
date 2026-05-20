@@ -434,28 +434,33 @@ Deno.serve(async (req) => {
         .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, "")
         .replace(/\s+/g, " ")
         .trim();
-    const clamp = (s: string, max: number): string =>
-      s.length <= max ? s : s.slice(0, Math.max(0, max - 1)).trimEnd() + "…";
+    const clamp = (s: string, max: number): string => {
+      if (s.length <= max) return s;
+      const cut = s.slice(0, max);
+      // Corte limpo na fronteira da palavra, sem reticências
+      const trimmed = cut.replace(/\s+\S*$/, "").trimEnd();
+      return trimmed.length >= Math.floor(max * 0.6) ? trimmed : cut.trimEnd();
+    };
     const ensureCta = (s: string): string => {
       const clean = stripEmojis(s).replace(/[.\s]+$/g, "");
-      if (/link na bio$/i.test(clean)) return clamp(clean, 75);
+      if (/link na bio$/i.test(clean)) return clamp(clean, 80);
       const suffix = " — Link na Bio";
-      const room = 75 - suffix.length;
+      const room = 80 - suffix.length;
       return clamp(clean, room) + suffix;
     };
 
-    const slide2 = clamp(stripEmojis(pack.carousel_slide2 ?? ""), 300);
+    const slide2 = clamp(stripEmojis(pack.carousel_slide2 ?? ""), 320);
     let s3p1 = stripEmojis(pack.carousel_slide3_p1 ?? "");
     let s3p2 = stripEmojis(pack.carousel_slide3_p2 ?? "");
-    // Garante soma <= 485 (com quebra de linha entre eles)
-    const SLIDE3_MAX = 485;
+    // Garante soma <= 520 (com quebra de linha entre eles)
+    const SLIDE3_MAX = 520;
     if (s3p1.length + s3p2.length + 1 > SLIDE3_MAX) {
       const halfP1 = Math.min(s3p1.length, Math.floor((SLIDE3_MAX - 1) * (s3p1.length / (s3p1.length + s3p2.length))));
       s3p1 = clamp(s3p1, Math.max(40, halfP1));
       s3p2 = clamp(s3p2, Math.max(40, SLIDE3_MAX - 1 - s3p1.length));
     }
     const slide4Cta = ensureCta(pack.carousel_slide4_cta ?? "Saiba mais. Link na Bio");
-    const slide4Sources = clamp(stripEmojis(pack.carousel_slide4_sources ?? ""), 200);
+    const slide4Sources = clamp(stripEmojis(pack.carousel_slide4_sources ?? ""), 220);
 
     const today = new Date().toLocaleDateString("pt-BR");
     const projectAndDate = `${prefs?.project_name ?? ""}${prefs?.project_name ? ", " : ""}${today}`;
