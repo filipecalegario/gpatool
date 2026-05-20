@@ -66,6 +66,12 @@ async function loadTemplateBytes(name: string, logPrefix?: string): Promise<Uint
     case "style2_02-carrossel-4-4x5.png":
       mod = await import("./templates/style2_02-carrossel-4-4x5.png.ts");
       break;
+    case "style1_03-stories-9x16.png":
+      mod = await import("./templates/style1_03-stories-9x16.png.ts");
+      break;
+    case "style2_03-stories-9x16.png":
+      mod = await import("./templates/style2_03-stories-9x16.png.ts");
+      break;
     default:
       throw new Error(`Template desconhecido: ${name}`);
   }

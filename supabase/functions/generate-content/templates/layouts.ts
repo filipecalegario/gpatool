@@ -9,6 +9,8 @@ import style1_carousel4 from "./style1_carousel4_layout.ts";
 import style2_carousel2 from "./style2_carousel2_layout.ts";
 import style2_carousel3 from "./style2_carousel3_layout.ts";
 import style2_carousel4 from "./style2_carousel4_layout.ts";
+import style1_stories from "./style1_stories_layout.ts";
+import style2_stories from "./style2_stories_layout.ts";
 
 export const LAYOUTS = {
   style1,
@@ -21,5 +23,7 @@ export const LAYOUTS = {
   style2_carousel2,
   style2_carousel3,
   style2_carousel4,
+  style1_stories,
+  style2_stories,
 } as const;
 export type LayoutKey = keyof typeof LAYOUTS;
