@@ -267,6 +267,40 @@ Deno.serve(async (req) => {
         filesToRecord.push({ kind: "image", filename: "02-carrossel-4-4x5.png", storage_path: path, mime: "image/png" });
       }
 
+      // STORIES 9x16 — reusa a imagem final do carrossel-1 (não gera nova ilustração)
+      {
+        const prefix = `${modePrefix} [stories]`;
+        try {
+          const c1Path = cache.carousel1_path ?? `${folder}/02-carrossel-1-4x5.png`;
+          const tDl = Date.now();
+          const { data: blob, error: dlErr } = await supabase.storage
+            .from("generated-content").download(c1Path);
+          if (dlErr || !blob) throw new Error(`download carrossel-1 falhou: ${dlErr?.message}`);
+          const c1Bytes = new Uint8Array(await blob.arrayBuffer());
+          logStep(prefix, "carrossel-1 baixado", tDl, ` bytes=${c1Bytes.length}`);
+
+          const t = Date.now();
+          let composed: Uint8Array | null = await composeFromTemplate({
+            layoutKey: layoutStyle === "style2" ? "style2_stories" : "style1_stories",
+            illustration: c1Bytes,
+            blogTitle: cache.blog_title,
+            blogSubtitle: cache.blog_subtitle ?? "",
+            projectName,
+            date: new Date(),
+            logPrefix: prefix,
+            texts: { main_title: cache.blog_title },
+          });
+          logStep(prefix, "composta", t, ` bytes=${composed.length}`);
+          const path = `${folder}/03-stories-9x16.png`;
+          await uploadPng(path, composed, prefix);
+          composed = null;
+          filesToRecord.push({ kind: "image", filename: "03-stories-9x16.png", storage_path: path, mime: "image/png" });
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          console.error(`${prefix} FAIL (não bloqueia entrega):`, msg);
+        }
+      }
+
       // Documentos finais (vêm do pack persistido em metadata)
       const docPack = meta.doc_pack as {
         blogDoc: string; socialDoc: string; tipsDoc: string;
