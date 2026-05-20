@@ -128,11 +128,13 @@ Deno.serve(async (req) => {
       const cache = meta.composition_cache as {
         layoutStyle: "style1" | "style2";
         blog_title: string;
+        blog_subtitle?: string;
         slide2: string;
         s3p1: string;
         s3p2: string;
         slide4Sources: string;
         illustration_path: string;
+        carousel1_path?: string;
         carousel_prompts?: string[];
       } | undefined;
       if (!cache) throw new Error("composition_cache ausente — execute phase2 primeiro");
