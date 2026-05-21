@@ -118,6 +118,34 @@ function Preferences() {
     }
   };
 
+  const uploadLogo = async (file: File | null) => {
+    if (!user || !file) return;
+    setLogoUploading(true);
+    try {
+      const resized = await resizeLogoTo400(file);
+      const ext = resized.type === "image/png" ? "png" : "jpg";
+      const path = `${user.id}/logo-${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("brand-logos")
+        .upload(path, resized, { upsert: true, contentType: resized.type });
+      if (upErr) throw upErr;
+      const { error: updErr } = await supabase
+        .from("preferences")
+        .update({ brand_logo_path: path })
+        .eq("user_id", user.id);
+      if (updErr) throw updErr;
+      const { data: signed } = await supabase.storage
+        .from("brand-logos")
+        .createSignedUrl(path, 60 * 60);
+      if (signed?.signedUrl) setLogoUrl(signed.signedUrl);
+      toast.success("Marca atualizada!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao enviar marca");
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
   const openDownloads = async (id: string) => {
     if (!user) return;
     setDownloading(id);
