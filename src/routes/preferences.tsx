@@ -70,6 +70,12 @@ function Preferences() {
         setBiases(prefs.biases_to_avoid ?? "");
         setLayoutStyle((prefs.layout_style as "style1" | "style2") ?? "style1");
         setCommStyle((prefs.communication_style as "style1" | "style2" | "style3") ?? "style1");
+        if (prefs.brand_logo_path) {
+          const { data: signed } = await supabase.storage
+            .from("brand-logos")
+            .createSignedUrl(prefs.brand_logo_path, 60 * 60);
+          if (signed?.signedUrl && !cancelled) setLogoUrl(signed.signedUrl);
+        }
       }
       await loadInteractions();
     })();
