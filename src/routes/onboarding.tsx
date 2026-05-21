@@ -12,6 +12,8 @@ import { ArrowLeft, ArrowRight, Loader2, Lightbulb, CheckCircle2 } from "lucide-
 import { toast } from "sonner";
 import layout1 from "@/assets/templates/template_estilo1.png";
 import layout2 from "@/assets/templates/template_estilo2.png";
+import placeholderLogo from "@/assets/placeholder_marca_projeto.png";
+import { resizeLogoTo400 } from "@/lib/resize-logo";
 
 const PROJECT_NAME_MAX = 35;
 
