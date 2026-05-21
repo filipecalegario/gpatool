@@ -12,6 +12,8 @@ import { Loader2, Download, Heart } from "lucide-react";
 import { toast } from "sonner";
 import layout1 from "@/assets/templates/template_estilo1.png";
 import layout2 from "@/assets/templates/template_estilo2.png";
+import placeholderLogo from "@/assets/placeholder_marca_projeto.png";
+import { resizeLogoTo400 } from "@/lib/resize-logo";
 
 const PROJECT_NAME_MAX = 35;
 
@@ -38,6 +40,8 @@ function Preferences() {
   const [layoutStyle, setLayoutStyle] = useState<"style1" | "style2">("style1");
   const [commStyle, setCommStyle] = useState<"style1" | "style2" | "style3">("style1");
   const [interactions, setInteractions] = useState<Interaction[]>([]);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/login" });
@@ -66,6 +70,12 @@ function Preferences() {
         setBiases(prefs.biases_to_avoid ?? "");
         setLayoutStyle((prefs.layout_style as "style1" | "style2") ?? "style1");
         setCommStyle((prefs.communication_style as "style1" | "style2" | "style3") ?? "style1");
+        if (prefs.brand_logo_path) {
+          const { data: signed } = await supabase.storage
+            .from("brand-logos")
+            .createSignedUrl(prefs.brand_logo_path, 60 * 60);
+          if (signed?.signedUrl && !cancelled) setLogoUrl(signed.signedUrl);
+        }
       }
       await loadInteractions();
     })();
@@ -105,6 +115,34 @@ function Preferences() {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const uploadLogo = async (file: File | null) => {
+    if (!user || !file) return;
+    setLogoUploading(true);
+    try {
+      const resized = await resizeLogoTo400(file);
+      const ext = resized.type === "image/png" ? "png" : "jpg";
+      const path = `${user.id}/logo-${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("brand-logos")
+        .upload(path, resized, { upsert: true, contentType: resized.type });
+      if (upErr) throw upErr;
+      const { error: updErr } = await supabase
+        .from("preferences")
+        .update({ brand_logo_path: path })
+        .eq("user_id", user.id);
+      if (updErr) throw updErr;
+      const { data: signed } = await supabase.storage
+        .from("brand-logos")
+        .createSignedUrl(path, 60 * 60);
+      if (signed?.signedUrl) setLogoUrl(signed.signedUrl);
+      toast.success("Marca atualizada!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao enviar marca");
+    } finally {
+      setLogoUploading(false);
     }
   };
 
@@ -178,6 +216,37 @@ function Preferences() {
             </div>
           </div>
         </Card>
+
+        <Card className="p-6">
+          <h2 className="text-lg font-semibold">Marca do projeto</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Visualize a marca atual ou envie uma nova. Se nenhuma marca for enviada, usaremos
+            uma marca padrão.
+          </p>
+          <div className="mt-4 flex items-center gap-4">
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white">
+              <img
+                src={logoUrl ?? placeholderLogo}
+                alt="Marca atual"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div className="flex-1 space-y-2">
+              <Input
+                type="file"
+                accept="image/png,image/jpeg"
+                disabled={logoUploading}
+                onChange={(e) => uploadLogo(e.target.files?.[0] ?? null)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Formatos aceitos: PNG ou JPG · Tamanho ideal: 400 × 400 px · Fundo branco.
+                A imagem será ajustada proporcionalmente, sem corte nem distorção.
+                {logoUploading && " Enviando..."}
+              </p>
+            </div>
+          </div>
+        </Card>
+
 
         <Card className="p-6">
           <h2 className="text-lg font-semibold">Estilo</h2>

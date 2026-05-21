@@ -12,6 +12,8 @@ import { ArrowLeft, ArrowRight, Loader2, Lightbulb, CheckCircle2 } from "lucide-
 import { toast } from "sonner";
 import layout1 from "@/assets/templates/template_estilo1.png";
 import layout2 from "@/assets/templates/template_estilo2.png";
+import placeholderLogo from "@/assets/placeholder_marca_projeto.png";
+import { resizeLogoTo400 } from "@/lib/resize-logo";
 
 const PROJECT_NAME_MAX = 35;
 
@@ -31,8 +33,24 @@ function Onboarding() {
   const [projectDetails, setProjectDetails] = useState("");
   const [biases, setBiases] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [layoutStyle, setLayoutStyle] = useState<"style1" | "style2">("style1");
   const [commStyle, setCommStyle] = useState<"style1" | "style2" | "style3">("style1");
+
+  const handleLogoSelect = async (file: File | null) => {
+    if (!file) {
+      setLogoFile(null);
+      setLogoPreview(null);
+      return;
+    }
+    try {
+      const resized = await resizeLogoTo400(file);
+      setLogoFile(resized);
+      setLogoPreview(URL.createObjectURL(resized));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao ler imagem");
+    }
+  };
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/login" });
@@ -156,13 +174,29 @@ function Onboarding() {
               </div>
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="logo">Logo da marca (PNG/JPG)</Label>
-                  <Input
-                    id="logo"
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)}
-                  />
+                  <Label htmlFor="logo">Envie a marca do seu projeto</Label>
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white">
+                      <img
+                        src={logoPreview ?? placeholderLogo}
+                        alt="Pré-visualização da marca"
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    <div className="flex-1 space-y-2">
+                      <Input
+                        id="logo"
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        onChange={(e) => handleLogoSelect(e.target.files?.[0] ?? null)}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Formatos aceitos: PNG ou JPG · Tamanho ideal: 400 × 400 px · Fundo branco.
+                        A imagem será ajustada proporcionalmente ao layout. Se nenhuma marca for
+                        enviada, usaremos uma marca padrão.
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
