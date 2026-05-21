@@ -40,6 +40,8 @@ function Preferences() {
   const [layoutStyle, setLayoutStyle] = useState<"style1" | "style2">("style1");
   const [commStyle, setCommStyle] = useState<"style1" | "style2" | "style3">("style1");
   const [interactions, setInteractions] = useState<Interaction[]>([]);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/login" });
