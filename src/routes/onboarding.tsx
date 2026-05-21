@@ -33,8 +33,24 @@ function Onboarding() {
   const [projectDetails, setProjectDetails] = useState("");
   const [biases, setBiases] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [layoutStyle, setLayoutStyle] = useState<"style1" | "style2">("style1");
   const [commStyle, setCommStyle] = useState<"style1" | "style2" | "style3">("style1");
+
+  const handleLogoSelect = async (file: File | null) => {
+    if (!file) {
+      setLogoFile(null);
+      setLogoPreview(null);
+      return;
+    }
+    try {
+      const resized = await resizeLogoTo400(file);
+      setLogoFile(resized);
+      setLogoPreview(URL.createObjectURL(resized));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao ler imagem");
+    }
+  };
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/login" });
