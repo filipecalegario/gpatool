@@ -218,6 +218,37 @@ function Preferences() {
         </Card>
 
         <Card className="p-6">
+          <h2 className="text-lg font-semibold">Marca do projeto</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Visualize a marca atual ou envie uma nova. Se nenhuma marca for enviada, usaremos
+            uma marca padrão.
+          </p>
+          <div className="mt-4 flex items-center gap-4">
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white">
+              <img
+                src={logoUrl ?? placeholderLogo}
+                alt="Marca atual"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div className="flex-1 space-y-2">
+              <Input
+                type="file"
+                accept="image/png,image/jpeg"
+                disabled={logoUploading}
+                onChange={(e) => uploadLogo(e.target.files?.[0] ?? null)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Formatos aceitos: PNG ou JPG · Tamanho ideal: 400 × 400 px · Fundo branco.
+                A imagem será ajustada proporcionalmente, sem corte nem distorção.
+                {logoUploading && " Enviando..."}
+              </p>
+            </div>
+          </div>
+        </Card>
+
+
+        <Card className="p-6">
           <h2 className="text-lg font-semibold">Estilo</h2>
           <div className="mt-4 space-y-4">
             <div className="space-y-2">
