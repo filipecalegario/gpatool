@@ -174,7 +174,7 @@ function Onboarding() {
               </div>
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="logo">Envie a marca do seu projeto</Label>
+                  <Label>Marca do projeto</Label>
                   <div className="flex items-center gap-4">
                     <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white">
                       <img
@@ -184,16 +184,24 @@ function Onboarding() {
                       />
                     </div>
                     <div className="flex-1 space-y-2">
-                      <Input
+                      <label
+                        htmlFor="logo"
+                        className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/40 bg-primary/5 px-4 py-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10 hover:border-primary/60"
+                      >
+                        <Upload className="h-4 w-4" />
+                        Envie a marca do seu projeto
+                      </label>
+                      <input
                         id="logo"
                         type="file"
                         accept="image/png,image/jpeg"
+                        className="sr-only"
                         onChange={(e) => handleLogoSelect(e.target.files?.[0] ?? null)}
                       />
                       <p className="text-xs text-muted-foreground">
-                        Formatos aceitos: PNG ou JPG · Tamanho ideal: 400 × 400 px · Fundo branco.
-                        A imagem será ajustada proporcionalmente ao layout. Se nenhuma marca for
-                        enviada, usaremos uma marca padrão.
+                        A marca assinará as imagens de redes sociais. Envie o arquivo em PNG ou JPG,
+                        no tamanho 400 × 400 px, com fundo branco. Se nenhuma marca for enviada,
+                        será usado um selo de divulgação científica.
                       </p>
                     </div>
                   </div>
