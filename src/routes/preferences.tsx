@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Download, Heart } from "lucide-react";
+import { Loader2, Download, Heart, Upload } from "lucide-react";
 import { toast } from "sonner";
 import layout1 from "@/assets/templates/template_estilo1.png";
 import layout2 from "@/assets/templates/template_estilo2.png";
@@ -220,8 +220,7 @@ function Preferences() {
         <Card className="p-6">
           <h2 className="text-lg font-semibold">Marca do projeto</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Visualize a marca atual ou envie uma nova. Se nenhuma marca for enviada, usaremos
-            uma marca padrão.
+            Visualize a marca atual ou envie uma nova.
           </p>
           <div className="mt-4 flex items-center gap-4">
             <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white">
@@ -232,16 +231,25 @@ function Preferences() {
               />
             </div>
             <div className="flex-1 space-y-2">
-              <Input
+              <label
+                htmlFor="pref-logo"
+                className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/40 bg-primary/5 px-4 py-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10 hover:border-primary/60 ${logoUploading ? "pointer-events-none opacity-60" : ""}`}
+              >
+                <Upload className="h-4 w-4" />
+                {logoUploading ? "Enviando..." : "Envie a marca do seu projeto"}
+              </label>
+              <input
+                id="pref-logo"
                 type="file"
                 accept="image/png,image/jpeg"
+                className="sr-only"
                 disabled={logoUploading}
                 onChange={(e) => uploadLogo(e.target.files?.[0] ?? null)}
               />
               <p className="text-xs text-muted-foreground">
-                Formatos aceitos: PNG ou JPG · Tamanho ideal: 400 × 400 px · Fundo branco.
-                A imagem será ajustada proporcionalmente, sem corte nem distorção.
-                {logoUploading && " Enviando..."}
+                A marca assinará as imagens de redes sociais. Envie o arquivo em PNG ou JPG,
+                no tamanho 400 × 400 px, com fundo branco. Se nenhuma marca for enviada,
+                será usado um selo de divulgação científica.
               </p>
             </div>
           </div>
