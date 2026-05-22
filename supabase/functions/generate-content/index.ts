@@ -246,6 +246,34 @@ Deno.serve(async (req) => {
       }
 
       // imageMode === "phase2b"
+      // Fase 2 marca: carrega o logo do usuário (bucket brand-logos) com fallback
+      // para o placeholder embutido. Carrega UMA vez e reusa nas 2 composições.
+      let brandLogoBytes: Uint8Array | null = null;
+      try {
+        const logoPath = (prefs as { brand_logo_path?: string } | null)?.brand_logo_path;
+        if (logoPath) {
+          const { data: blob, error } = await supabase.storage
+            .from("brand-logos").download(logoPath);
+          if (!error && blob) {
+            brandLogoBytes = new Uint8Array(await blob.arrayBuffer());
+            logStep(modePrefix, "marca do usuário carregada", undefined, ` bytes=${brandLogoBytes.length}`);
+          } else {
+            logStep(modePrefix, "marca do usuário ausente — usando placeholder", undefined, ` err=${error?.message ?? "no-blob"}`);
+          }
+        }
+      } catch (e) {
+        console.error(`${modePrefix} falha ao baixar marca do usuário (usando placeholder):`, e instanceof Error ? e.message : String(e));
+      }
+      if (!brandLogoBytes) {
+        const mod = await import("./templates/placeholder_brand_logo.png.ts");
+        const b64 = mod.placeholder_brand_logo_png;
+        const bin = atob(b64);
+        const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        brandLogoBytes = u;
+        logStep(modePrefix, "placeholder de marca carregado", undefined, ` bytes=${brandLogoBytes.length}`);
+      }
+
       // CARROSSEL 4
       {
         const prefix = `${modePrefix} [carrossel-4]`;
@@ -259,6 +287,8 @@ Deno.serve(async (req) => {
           date: new Date(),
           logPrefix: prefix,
           texts: { main_title: cache.blog_title, references_summary: cache.slide4Sources },
+          brandLogo: brandLogoBytes,
+          brandLogoBox: { x: 540, y: 675, w: 400, h: 400 },
         });
         logStep(prefix, "composta", t, ` bytes=${composed.length}`);
         const path = `${folder}/02-carrossel-4-4x5.png`;
@@ -288,6 +318,8 @@ Deno.serve(async (req) => {
             date: new Date(),
             logPrefix: prefix,
             texts: { main_title: cache.blog_title },
+            brandLogo: brandLogoBytes,
+            brandLogoBox: { x: 540, y: 510, w: 400, h: 400 },
           });
           logStep(prefix, "composta", t, ` bytes=${composed.length}`);
           const path = `${folder}/03-stories-9x16.png`;
@@ -299,6 +331,7 @@ Deno.serve(async (req) => {
           console.error(`${prefix} FAIL (não bloqueia entrega):`, msg);
         }
       }
+
 
       // Documentos finais (vêm do pack persistido em metadata)
       const docPack = meta.doc_pack as {
