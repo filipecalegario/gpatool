@@ -395,11 +395,35 @@ export async function composeFromTemplate(opts: {
     logStep(opts.logPrefix, "compor template e liberar", tTpl);
   }
 
+  // Fase 2 marca: encaixe proporcional dentro da caixa (sem crop, sem deformar)
+  if (opts.brandLogo && opts.brandLogoBox) {
+    try {
+      const tBrand = Date.now();
+      const box = opts.brandLogoBox;
+      let brand: Image | null = await Image.decode(opts.brandLogo);
+      const scale = Math.min(box.w / brand.width, box.h / brand.height, 1);
+      const nw = Math.max(1, Math.round(brand.width * scale));
+      const nh = Math.max(1, Math.round(brand.height * scale));
+      if (nw !== brand.width || nh !== brand.height) brand.resize(nw, nh);
+      // Centro da caixa em coordenadas top-left
+      const cx = Math.round(box.x - box.w / 2);
+      const cy = Math.round(box.y - box.h / 2);
+      const px = cx + Math.floor((box.w - nw) / 2);
+      const py = cy + Math.floor((box.h - nh) / 2);
+      canvas.composite(brand, px, py);
+      brand = null;
+      logStep(opts.logPrefix, "compor marca", tBrand, ` fit=${nw}x${nh}@(${px},${py})`);
+    } catch (e) {
+      console.error(`${opts.logPrefix ?? "[compose]"} falha ao compor marca (segue sem):`, e instanceof Error ? e.message : String(e));
+    }
+  }
+
   const dateStr = opts.date.toLocaleDateString("pt-BR", {
     day: "2-digit", month: "2-digit", year: "numeric",
   });
   const safeProject = clampChars(opts.projectName?.trim() || "—", 35, true);
   const xt = opts.texts ?? {};
+
 
   for (const zone of spec.zones) {
     if (zone.type !== "text") continue;
