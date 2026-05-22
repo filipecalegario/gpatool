@@ -347,7 +347,12 @@ export async function composeFromTemplate(opts: {
   date: Date;
   logPrefix?: string;
   texts?: ExtraTexts;
+  // Fase 2 marca: bytes de PNG/JPG da marca + caixa de encaixe (centro,wh).
+  // Encaixe proporcional sem crop e sem deformação.
+  brandLogo?: Uint8Array | null;
+  brandLogoBox?: { x: number; y: number; w: number; h: number };
 }): Promise<Uint8Array> {
+
   const spec = LAYOUTS[opts.layoutKey] as unknown as LayoutSpec;
   const t0 = Date.now();
 
