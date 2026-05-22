@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, ArrowRight, Loader2, Lightbulb, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Lightbulb, CheckCircle2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import layout1 from "@/assets/templates/template_estilo1.png";
 import layout2 from "@/assets/templates/template_estilo2.png";
