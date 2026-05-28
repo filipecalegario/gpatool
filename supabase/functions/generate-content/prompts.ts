@@ -7,8 +7,8 @@
 
 // ---------- Estilos de comunicação (preferências do usuário) ----------
 export const COMM_STYLES: Record<string, string> = {
-  style1: "Acessível e didático. Linguagem simples, exemplos do dia a dia, sem jargões.",
-  style2: "Acadêmico e formal. Tom técnico, respeitando termos da área, citações rigorosas.",
+  style1: "Ameno e bem-humorado. Tom leve, leitor em primeiro plano, sem excessos.",
+  style2: "Sério e pragmático. Direto ao ponto, sem excessos.",
   style3: "Provocativo e envolvente. Tom que estimula reflexão e debate, perguntas retóricas.",
 };
 

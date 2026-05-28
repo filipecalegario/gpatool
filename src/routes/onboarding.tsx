@@ -235,8 +235,8 @@ function Onboarding() {
                   <Label>Estilo de comunicação</Label>
                   <div className="grid gap-2">
                     {[
-                      { id: "style1" as const, label: "Acessível e didático", desc: "Linguagem simples, exemplos do dia a dia." },
-                      { id: "style2" as const, label: "Acadêmico e formal", desc: "Tom técnico, respeitando termos da área." },
+                      { id: "style1" as const, label: "Ameno e bem-humorado", desc: "Tom leve, leitor em primeiro plano." },
+                      { id: "style2" as const, label: "Sério e pragmático", desc: "Direto ao ponto, sem excessos." },
                       { id: "style3" as const, label: "Provocativo e envolvente", desc: "Tom que estimula reflexão e debate." },
                     ].map((opt) => (
                       <button

@@ -286,8 +286,8 @@ function Preferences() {
               <Label>Comunicação</Label>
               <div className="grid gap-2">
                 {[
-                  { id: "style1" as const, label: "Acessível e didático" },
-                  { id: "style2" as const, label: "Acadêmico e formal" },
+                  { id: "style1" as const, label: "Ameno e bem-humorado" },
+                  { id: "style2" as const, label: "Sério e pragmático" },
                   { id: "style3" as const, label: "Provocativo e envolvente" },
                 ].map((opt) => (
                   <button
