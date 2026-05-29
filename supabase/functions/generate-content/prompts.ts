@@ -122,7 +122,7 @@ ${args.commStyle}
 ══════════════════════════════════════════════════
 REGRAS GERAIS
 ══════════════════════════════════════════════════
-- Selecione mentalmente até 3 estudos mais sinérgicos com o recorte editorial e o público-alvo, definindo UM como foco principal da narrativa.
+- Use exclusivamente os artigos enviados nesta geração como base factual. Se houver mais de um, defina um como foco principal e use os demais apenas como apoio secundário, sem misturar indevidamente os resultados.
 - Não invente dados, autores, instituições ou conclusões que não estejam nos artigos enviados.
 - Cite as fontes em ABNT no final do texto principal do blog (campo blog_sources_abnt), seguindo o nível de formalidade definido pelo público-alvo e omitindo metadados incertos.
 - Português do Brasil, sem emojis nos campos do carrossel.`;
@@ -148,7 +148,10 @@ export const contentPackTool = {
           items: { type: "string" },
           description: "Nomes dos papers selecionados (até 3), entre os artigos enviados nesta geração.",
         },
-        blog_title: { type: "string", description: "Título para blog (até 75 caracteres). Baseado nos artigos enviados." },
+        blog_title: {
+          type: "string",
+          description: "Título para blog (até 75 caracteres). Baseado nos artigos enviados.",
+        },
         blog_subtitle: { type: "string", description: "Subtítulo (até 50 caracteres)." },
         blog_text: {
           type: "string",
@@ -192,8 +195,7 @@ export const contentPackTool = {
         },
         stories_text: {
           type: "string",
-          description:
-            "Texto para Stories. Estilo de comunicação FORTE. Base factual: artigos enviados.",
+          description: "Texto para Stories. Estilo de comunicação FORTE. Base factual: artigos enviados.",
         },
         blog_image_prompt: {
           type: "string",
