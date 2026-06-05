@@ -167,7 +167,7 @@ export const contentPackTool = {
         carousel_slide2: {
           type: "string",
           description:
-            "Slide 2 do carrossel: 1 parágrafo introdutório, IDEAL entre 240 e 290 caracteres, máximo absoluto 290, SEM emojis, tom editorial com estilo de comunicação FORTE. Introduz o conteúdo de forma interessante e clara, com base nos artigos enviados. OBRIGATÓRIO: terminar em frase completa, nunca cortar ideia no meio.",
+            "Slide 2 do carrossel: 1 parágrafo introdutório, IDEAL entre 240 e 290 caracteres, máximo absoluto 290, SEM emojis, tom editorial. Introduz o conteúdo de forma interessante e clara, com base nos artigos enviados. OBRIGATÓRIO: terminar em frase completa, nunca cortar ideia no meio.",
         },
         carousel_slide3_p1: {
           type: "string",
