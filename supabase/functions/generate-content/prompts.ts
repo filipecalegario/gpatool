@@ -47,7 +47,6 @@ export function buildIllustrationPrompt(base: string, imageStyle?: string): stri
 // ---------- SYSTEM PROMPT da geração de texto ----------
 export function buildSystemPrompt(args: {
   projectInfo: string;
-  commStyle: string;
   audience: string;
   sourcesContext: string;
 }): string {
@@ -99,7 +98,7 @@ ESTUDOS DISPONÍVEIS NESTA GERAÇÃO (fonte factual)
 ${args.sourcesContext}
 
 ══════════════════════════════════════════════════
-CONTEXTO EDITORIAL DO PROJETO (apenas recorte e tom — NÃO é fonte)
+CONTEXTO EDITORIAL DO PROJETO (apenas recorte — NÃO é fonte)
 ══════════════════════════════════════════════════
 ${args.projectInfo}
 
@@ -107,20 +106,14 @@ ${args.projectInfo}
 HIERARQUIA DE DECISÃO DO CONTEÚDO (ordem de prioridade)
 ══════════════════════════════════════════════════
 1. Artigos enviados nesta geração → fonte factual principal (intocável).
-2. Vieses a evitar e regras de fidelidade acima → restrições obrigatórias; sobrepõem-se a estilo e tom.
+2. Vieses a evitar e regras de fidelidade acima → restrições obrigatórias.
 3. Público-alvo → ajusta profundidade, repertório, didática e sensibilidade.
-4. Estilo de comunicação → ajusta tom de voz e embalagem; influência FORTE em redes sociais e MÍNIMA/SUTIL no blog-mural.
-5. Informações do projeto → contexto editorial secundário; NUNCA fonte científica.
+4. Informações do projeto → contexto editorial secundário; NUNCA fonte científica.
 
 ══════════════════════════════════════════════════
 PÚBLICO-ALVO
 ══════════════════════════════════════════════════
 ${args.audience}
-
-══════════════════════════════════════════════════
-ESTILO DE COMUNICAÇÃO
-══════════════════════════════════════════════════
-${args.commStyle}
 
 ══════════════════════════════════════════════════
 REGRAS GERAIS
