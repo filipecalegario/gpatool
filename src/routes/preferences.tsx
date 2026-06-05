@@ -283,12 +283,12 @@ function Preferences() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Comunicação</Label>
+              <Label>Estilo gráfico das imagens</Label>
               <div className="grid gap-2">
                 {[
-                  { id: "style1" as const, label: "Ameno e bem-humorado" },
-                  { id: "style2" as const, label: "Sério e pragmático" },
-                  { id: "style3" as const, label: "Provocativo e envolvente" },
+                  { id: "style1" as const, label: "Fotografia realista", desc: "Qualidade fotográfica editorial e fotorrealismo extremo." },
+                  { id: "style2" as const, label: "Ilustração 3D", desc: "Renderizações 3D estilizadas, inspiradas em animações de ficção científica." },
+                  { id: "style3" as const, label: "Desenho manual", desc: "Estética analógica: nanquim, hachuras e aquarela em cores sóbrias." },
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -300,7 +300,8 @@ function Preferences() {
                         : "border-border hover:border-primary/50"
                     }`}
                   >
-                    {opt.label}
+                    <div className="font-medium">{opt.label}</div>
+                    <div className="text-sm text-muted-foreground">{opt.desc}</div>
                   </button>
                 ))}
               </div>

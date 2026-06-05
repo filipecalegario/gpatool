@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { composeBlogTopo, composeFromTemplate } from "./compose-blog-topo.ts";
 import {
   AUDIENCE_LABEL,
-  COMM_STYLES,
+  IMAGE_STYLES,
   buildImagePrompt,
   buildIllustrationPrompt,
   buildSystemPrompt,
@@ -141,6 +141,7 @@ Deno.serve(async (req) => {
       const folder = `${interaction.user_id}/${interactionId}`;
       const layoutStyle = cache.layoutStyle;
       const projectName = prefs?.project_name ?? "";
+      const imageStyle = IMAGE_STYLES[(prefs as { communication_style?: string } | null)?.communication_style ?? "style1"];
       const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
 
       // Cada fase gera a SUA própria ilustração a partir do prompt persistido.
@@ -162,7 +163,7 @@ Deno.serve(async (req) => {
         if (prompt) {
           try {
             const tImg = Date.now();
-            const bytes = await generateImage(buildImagePrompt(prompt));
+            const bytes = await generateImage(buildImagePrompt(prompt, imageStyle));
             logStep(prefix, "ilustração própria gerada", tImg, ` bytes=${bytes.length}`);
             return bytes;
           } catch (e) {
@@ -421,11 +422,11 @@ Deno.serve(async (req) => {
       ? paperNames.map((p, i) => `${i + 1}. ${p.split("/").pop()}`).join("\n")
       : "Nenhum paper enviado.";
 
-    const commStyle = COMM_STYLES[prefs?.communication_style ?? "style1"];
+    const imageStyle = IMAGE_STYLES[prefs?.communication_style ?? "style1"];
     const audience = AUDIENCE_LABEL[interaction.audience];
     const projectInfo = `Projeto: ${prefs?.project_name ?? "—"}\nObjetivos: ${prefs?.project_details ?? "—"}\nVieses a evitar: ${prefs?.biases_to_avoid ?? "—"}`;
 
-    const systemPrompt = buildSystemPrompt({ projectInfo, commStyle, audience, sourcesContext });
+    const systemPrompt = buildSystemPrompt({ projectInfo, audience, sourcesContext });
 
     // Extração estruturada via tool calling (schema em ./prompts.ts)
     const tool = contentPackTool;
@@ -554,7 +555,7 @@ Deno.serve(async (req) => {
     if (imageMode === "blog-only" || imageMode === "carousel1-only" || imageMode === "phase1" || imageMode === "phase2") {
       logStep(modePrefix, "gerar ilustração");
       const t1 = Date.now();
-      const illustrationPrompt = buildIllustrationPrompt(pack.blog_image_prompt);
+      const illustrationPrompt = buildIllustrationPrompt(pack.blog_image_prompt, imageStyle);
       illuBytes = await generateImage(illustrationPrompt);
       logStep(modePrefix, "ilustração gerada", t1, ` bytes=${illuBytes.length}`);
     }
@@ -625,7 +626,7 @@ Deno.serve(async (req) => {
         if (c1Prompt) {
           try {
             const tImg = Date.now();
-            c1Illu = await generateImage(buildImagePrompt(c1Prompt));
+            c1Illu = await generateImage(buildImagePrompt(c1Prompt, imageStyle));
             logStep(prefix, "ilustração própria gerada", tImg, ` bytes=${c1Illu.length}`);
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);

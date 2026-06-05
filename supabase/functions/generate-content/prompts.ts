@@ -5,17 +5,16 @@
 // O index.ts apenas importa daqui.
 // ============================================================================
 
-// ---------- Estilos de comunicação (preferências do usuário) ----------
-// Regra geral: o estilo controla o tom de voz e a embalagem do conteúdo.
-// Influência FORTE nas saídas de redes sociais (carrossel, stories, post).
-// Influência MÍNIMA e SUTIL no blog-mural (que deve permanecer editorial e sóbrio).
-export const COMM_STYLES: Record<string, string> = {
+// ---------- Estilos gráficos das imagens (preferências do usuário) ----------
+// Influencia EXCLUSIVAMENTE a geração visual (ilustração principal e fundos
+// de carrossel/stories). NÃO influencia a geração de texto.
+export const IMAGE_STYLES: Record<string, string> = {
   style1:
-    "Ameno e bem-humorado. Usa analogias cotidianas e tom leve para desmistificar a ciência, aproximando o pesquisador do público leigo. Prioriza entreter enquanto educa, quebrando o gelo de temas complexos com piadas leves, storytelling informal e narrativas descontraídas, sem nunca perder o lastro com a verdade científica. Aplique de forma FORTE em redes sociais (carrossel, stories, post). No blog-mural, aplique de forma MÍNIMA e SUTIL, preservando sobriedade editorial.",
+    "Photorealistic editorial photography with extreme photorealism and editorial-grade quality. Natural studio lighting, sharp focus on central elements and a soft bokeh background. Textures, surfaces and reflections must be biologically and physically accurate.",
   style2:
-    "Sério e pragmático. Foco em objetividade e utilidade prática, com linguagem direta, informativa e livre de rodeios. Prioriza dados consolidados, impacto concreto e utilidade real, respondendo de forma rápida e didática às dúvidas imediatas do leitor sobre como aquela ciência afeta sua vida, sua prática ou o contexto em questão. Aplique de forma FORTE em redes sociais (carrossel, stories, post). No blog-mural, aplique de forma MÍNIMA e SUTIL, preservando sobriedade editorial.",
+    "Stylized 3D illustration: high-depth tridimensional digital rendering inspired by sci-fi 3D animation. Clean, polished and stylized surfaces, soft shading and controlled volumetric lighting that highlights volumes and contours.",
   style3:
-    "Provocativo e envolvente. Construído em torno de perguntas intrigantes, dilemas e ganchos emocionais para capturar a atenção de quem está rolando o feed. Desafia o senso comum, estimula debates saudáveis nos comentários e usa narrativa magnética para transformar informações técnicas em textos mais instigantes. Aplique de forma FORTE em redes sociais (carrossel, stories, post). No blog-mural, aplique de forma MÍNIMA e SUTIL, preservando sobriedade editorial.",
+    "Hand-drawn analog illustration with handmade aesthetic that simulates human strokes. Technical ink drawing style, detailed hatching for shading and soft watercolor fills in sober colors. Background is clean or simulates the paper texture of a scientific field notebook, valuing the organic stroke and artistic expressiveness.",
 };
 
 // ---------- Rótulos de público-alvo ----------
@@ -29,22 +28,25 @@ export const AUDIENCE_LABEL: Record<string, string> = {
     "Pessoas diretamente impactadas pelo tema. Foco em relevância e acessibilidade, com aprofundamento moderado e linguagem humanizada: o leitor precisa entender bem o impacto dos estudos na vida de pessoas afetadas pelo tema. Diretrizes: linguagem humanizada, mais simples e menos formal; mais cuidado emocional e mais clareza prática; explicar sem pressupor repertório técnico; citar dados técnicos de forma didática e empática; focar nas consequências práticas dos estudos na vida das pessoas impactadas; evitar sensacionalismo; NUNCA prometer 'cura' ou 'revolução' se isso não estiver explicitamente nos estudos. No texto principal do blog-mural, referir-se às fontes no final de forma simplificada.",
 };
 
+// ---------- Sufixo técnico padrão para QUALQUER prompt de imagem ----------
+const IMAGE_TECH_SUFFIX = "Square 1:1, no text, no letters, leave subject roughly centered.";
+
 // ---------- Sufixo padrão para QUALQUER prompt de ilustração de carrossel ----------
-// Aplicado em todas as imagens 1:1 que servem de fundo dos slides.
-export function buildImagePrompt(base: string): string {
-  return `${base}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
+// `imageStyle` é a descrição visual (de IMAGE_STYLES) escolhida pelo usuário.
+export function buildImagePrompt(base: string, imageStyle?: string): string {
+  const style = imageStyle ? `${imageStyle} ` : "";
+  return `${style}${base}. ${IMAGE_TECH_SUFFIX}`;
 }
 
 // ---------- Sufixo do prompt da ilustração principal (blog-topo / base do carrossel) ----------
-// Hoje é igual ao buildImagePrompt, mas mantido separado caso queira diferenciar no futuro.
-export function buildIllustrationPrompt(base: string): string {
-  return `${base}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
+export function buildIllustrationPrompt(base: string, imageStyle?: string): string {
+  const style = imageStyle ? `${imageStyle} ` : "";
+  return `${style}${base}. ${IMAGE_TECH_SUFFIX}`;
 }
 
 // ---------- SYSTEM PROMPT da geração de texto ----------
 export function buildSystemPrompt(args: {
   projectInfo: string;
-  commStyle: string;
   audience: string;
   sourcesContext: string;
 }): string {
@@ -96,7 +98,7 @@ ESTUDOS DISPONÍVEIS NESTA GERAÇÃO (fonte factual)
 ${args.sourcesContext}
 
 ══════════════════════════════════════════════════
-CONTEXTO EDITORIAL DO PROJETO (apenas recorte e tom — NÃO é fonte)
+CONTEXTO EDITORIAL DO PROJETO (apenas recorte — NÃO é fonte)
 ══════════════════════════════════════════════════
 ${args.projectInfo}
 
@@ -104,20 +106,14 @@ ${args.projectInfo}
 HIERARQUIA DE DECISÃO DO CONTEÚDO (ordem de prioridade)
 ══════════════════════════════════════════════════
 1. Artigos enviados nesta geração → fonte factual principal (intocável).
-2. Vieses a evitar e regras de fidelidade acima → restrições obrigatórias; sobrepõem-se a estilo e tom.
+2. Vieses a evitar e regras de fidelidade acima → restrições obrigatórias.
 3. Público-alvo → ajusta profundidade, repertório, didática e sensibilidade.
-4. Estilo de comunicação → ajusta tom de voz e embalagem; influência FORTE em redes sociais e MÍNIMA/SUTIL no blog-mural.
-5. Informações do projeto → contexto editorial secundário; NUNCA fonte científica.
+4. Informações do projeto → contexto editorial secundário; NUNCA fonte científica.
 
 ══════════════════════════════════════════════════
 PÚBLICO-ALVO
 ══════════════════════════════════════════════════
 ${args.audience}
-
-══════════════════════════════════════════════════
-ESTILO DE COMUNICAÇÃO
-══════════════════════════════════════════════════
-${args.commStyle}
 
 ══════════════════════════════════════════════════
 REGRAS GERAIS
@@ -156,7 +152,7 @@ export const contentPackTool = {
         blog_text: {
           type: "string",
           description:
-            "Texto principal do blog-mural (~4000 caracteres). Base factual: SOMENTE os artigos enviados. Estilo de comunicação aplicado de forma MÍNIMA e SUTIL (sobriedade editorial). Profundidade/linguagem segundo o público-alvo. O projeto cadastrado deve aparecer APENAS no fechamento como CTA convidando o leitor a acompanhar o projeto divulgador — nunca como fonte científica.",
+            "Texto principal do blog-mural (~4000 caracteres). Base factual: SOMENTE os artigos enviados. Tom editorial sóbrio. Profundidade/linguagem segundo o público-alvo. O projeto cadastrado deve aparecer APENAS no fechamento como CTA convidando o leitor a acompanhar o projeto divulgador — nunca como fonte científica.",
         },
         blog_sources_abnt: {
           type: "string",
@@ -166,22 +162,22 @@ export const contentPackTool = {
         social_post: {
           type: "string",
           description:
-            "Descrição para post principal de redes sociais (até 800 caracteres). Estilo de comunicação aplicado de forma FORTE. Mencionar o projeto como projeto divulgador. Base factual: artigos enviados.",
+            "Descrição para post principal de redes sociais (até 800 caracteres). Mencionar o projeto como projeto divulgador. Base factual: artigos enviados.",
         },
         carousel_slide2: {
           type: "string",
           description:
-            "Slide 2 do carrossel: 1 parágrafo introdutório, IDEAL entre 240 e 290 caracteres, máximo absoluto 290, SEM emojis, tom editorial com estilo de comunicação FORTE. Introduz o conteúdo de forma interessante e clara, com base nos artigos enviados. OBRIGATÓRIO: terminar em frase completa, nunca cortar ideia no meio.",
+            "Slide 2 do carrossel: 1 parágrafo introdutório, IDEAL entre 240 e 290 caracteres, máximo absoluto 290, SEM emojis, tom editorial. Introduz o conteúdo de forma interessante e clara, com base nos artigos enviados. OBRIGATÓRIO: terminar em frase completa, nunca cortar ideia no meio.",
         },
         carousel_slide3_p1: {
           type: "string",
           description:
-            "Slide 3 do carrossel - parágrafo 1. SEM emojis. Aprofunda o conteúdo com dados/pontos relevantes extraídos dos artigos enviados. IDEAL entre 170 e 210 caracteres. Estilo de comunicação FORTE. OBRIGATÓRIO: terminar em frase completa.",
+            "Slide 3 do carrossel - parágrafo 1. SEM emojis. Aprofunda o conteúdo com dados/pontos relevantes extraídos dos artigos enviados. IDEAL entre 170 e 210 caracteres. OBRIGATÓRIO: terminar em frase completa.",
         },
         carousel_slide3_p2: {
           type: "string",
           description:
-            "Slide 3 do carrossel - parágrafo 2. SEM emojis. Complementa o parágrafo 1, com base nos artigos enviados. IDEAL entre 170 e 210 caracteres. A SOMA dos dois parágrafos do slide 3 deve ficar IDEALMENTE entre 340 e 400 caracteres, máximo absoluto 420. Estilo de comunicação FORTE. OBRIGATÓRIO: cada parágrafo deve terminar em frase completa.",
+            "Slide 3 do carrossel - parágrafo 2. SEM emojis. Complementa o parágrafo 1, com base nos artigos enviados. IDEAL entre 170 e 210 caracteres. A SOMA dos dois parágrafos do slide 3 deve ficar IDEALMENTE entre 340 e 400 caracteres, máximo absoluto 420. OBRIGATÓRIO: cada parágrafo deve terminar em frase completa.",
         },
         carousel_slide4_cta: {
           type: "string",
@@ -195,7 +191,7 @@ export const contentPackTool = {
         },
         stories_text: {
           type: "string",
-          description: "Texto para Stories. Estilo de comunicação FORTE. Base factual: artigos enviados.",
+          description: "Texto para Stories. Base factual: artigos enviados.",
         },
         blog_image_prompt: {
           type: "string",
