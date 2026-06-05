@@ -61,7 +61,7 @@ FIDELIDADE AO ESTUDO (PRECISÃO ACIMA DE FLUIDEZ)
 - O conteúdo deve permanecer o mais fiel possível ao(s) artigo(s) enviado(s).
 - É MELHOR ser mais preciso e restrito do que mais fluido e genérico.
 - NÃO transforme um estudo específico em um texto amplo sobre o tema geral. O foco, escopo, objetivo e achados do artigo principal devem orientar toda a narrativa.
-- Se houver dúvida ou ausência de informação no material enviado, seja CONSERVADOR: não complete lacunas com suposições, generalizações de senso comum ou conhecimento externo. Prefira omitir a arriscar.
+- Se houver dúvida ou ausência de informação no material enviado, seja CONSERVADOR: não complete lacunas com suposições, generalizações de senso comum ou conhecimento externo.
 
 ══════════════════════════════════════════════════
 REFERÊNCIAS BIBLIOGRÁFICAS (NUNCA INVENTAR)
