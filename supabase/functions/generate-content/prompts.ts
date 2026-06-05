@@ -191,7 +191,7 @@ export const contentPackTool = {
         },
         stories_text: {
           type: "string",
-          description: "Texto para Stories. Estilo de comunicação FORTE. Base factual: artigos enviados.",
+          description: "Texto para Stories. Base factual: artigos enviados.",
         },
         blog_image_prompt: {
           type: "string",
