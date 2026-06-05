@@ -162,7 +162,7 @@ export const contentPackTool = {
         social_post: {
           type: "string",
           description:
-            "Descrição para post principal de redes sociais (até 800 caracteres). Estilo de comunicação aplicado de forma FORTE. Mencionar o projeto como projeto divulgador. Base factual: artigos enviados.",
+            "Descrição para post principal de redes sociais (até 800 caracteres). Mencionar o projeto como projeto divulgador. Base factual: artigos enviados.",
         },
         carousel_slide2: {
           type: "string",
