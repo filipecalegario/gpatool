@@ -172,7 +172,7 @@ export const contentPackTool = {
         carousel_slide3_p1: {
           type: "string",
           description:
-            "Slide 3 do carrossel - parágrafo 1. SEM emojis. Aprofunda o conteúdo com dados/pontos relevantes extraídos dos artigos enviados. IDEAL entre 170 e 210 caracteres. Estilo de comunicação FORTE. OBRIGATÓRIO: terminar em frase completa.",
+            "Slide 3 do carrossel - parágrafo 1. SEM emojis. Aprofunda o conteúdo com dados/pontos relevantes extraídos dos artigos enviados. IDEAL entre 170 e 210 caracteres. OBRIGATÓRIO: terminar em frase completa.",
         },
         carousel_slide3_p2: {
           type: "string",
