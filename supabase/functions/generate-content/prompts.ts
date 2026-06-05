@@ -152,7 +152,7 @@ export const contentPackTool = {
         blog_text: {
           type: "string",
           description:
-            "Texto principal do blog-mural (~4000 caracteres). Base factual: SOMENTE os artigos enviados. Estilo de comunicação aplicado de forma MÍNIMA e SUTIL (sobriedade editorial). Profundidade/linguagem segundo o público-alvo. O projeto cadastrado deve aparecer APENAS no fechamento como CTA convidando o leitor a acompanhar o projeto divulgador — nunca como fonte científica.",
+            "Texto principal do blog-mural (~4000 caracteres). Base factual: SOMENTE os artigos enviados. Tom editorial sóbrio. Profundidade/linguagem segundo o público-alvo. O projeto cadastrado deve aparecer APENAS no fechamento como CTA convidando o leitor a acompanhar o projeto divulgador — nunca como fonte científica.",
         },
         blog_sources_abnt: {
           type: "string",
