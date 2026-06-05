@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
         if (prompt) {
           try {
             const tImg = Date.now();
-            const bytes = await generateImage(buildImagePrompt(prompt));
+            const bytes = await generateImage(buildImagePrompt(prompt, imageStyle));
             logStep(prefix, "ilustração própria gerada", tImg, ` bytes=${bytes.length}`);
             return bytes;
           } catch (e) {
