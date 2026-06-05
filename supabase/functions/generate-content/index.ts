@@ -141,6 +141,7 @@ Deno.serve(async (req) => {
       const folder = `${interaction.user_id}/${interactionId}`;
       const layoutStyle = cache.layoutStyle;
       const projectName = prefs?.project_name ?? "";
+      const imageStyle = IMAGE_STYLES[(prefs as { communication_style?: string } | null)?.communication_style ?? "style1"];
       const filesToRecord: { kind: string; filename: string; storage_path: string; mime: string }[] = [];
 
       // Cada fase gera a SUA própria ilustração a partir do prompt persistido.
