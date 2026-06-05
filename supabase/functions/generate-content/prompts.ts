@@ -5,17 +5,16 @@
 // O index.ts apenas importa daqui.
 // ============================================================================
 
-// ---------- Estilos de comunicação (preferências do usuário) ----------
-// Regra geral: o estilo controla o tom de voz e a embalagem do conteúdo.
-// Influência FORTE nas saídas de redes sociais (carrossel, stories, post).
-// Influência MÍNIMA e SUTIL no blog-mural (que deve permanecer editorial e sóbrio).
-export const COMM_STYLES: Record<string, string> = {
+// ---------- Estilos gráficos das imagens (preferências do usuário) ----------
+// Influencia EXCLUSIVAMENTE a geração visual (ilustração principal e fundos
+// de carrossel/stories). NÃO influencia a geração de texto.
+export const IMAGE_STYLES: Record<string, string> = {
   style1:
-    "Ameno e bem-humorado. Usa analogias cotidianas e tom leve para desmistificar a ciência, aproximando o pesquisador do público leigo. Prioriza entreter enquanto educa, quebrando o gelo de temas complexos com piadas leves, storytelling informal e narrativas descontraídas, sem nunca perder o lastro com a verdade científica. Aplique de forma FORTE em redes sociais (carrossel, stories, post). No blog-mural, aplique de forma MÍNIMA e SUTIL, preservando sobriedade editorial.",
+    "Photorealistic editorial photography with extreme photorealism and editorial-grade quality. Natural studio lighting, sharp focus on central elements and a soft bokeh background. Textures, surfaces and reflections must be biologically and physically accurate.",
   style2:
-    "Sério e pragmático. Foco em objetividade e utilidade prática, com linguagem direta, informativa e livre de rodeios. Prioriza dados consolidados, impacto concreto e utilidade real, respondendo de forma rápida e didática às dúvidas imediatas do leitor sobre como aquela ciência afeta sua vida, sua prática ou o contexto em questão. Aplique de forma FORTE em redes sociais (carrossel, stories, post). No blog-mural, aplique de forma MÍNIMA e SUTIL, preservando sobriedade editorial.",
+    "Stylized 3D illustration: high-depth tridimensional digital rendering inspired by sci-fi 3D animation. Clean, polished and stylized surfaces, soft shading and controlled volumetric lighting that highlights volumes and contours.",
   style3:
-    "Provocativo e envolvente. Construído em torno de perguntas intrigantes, dilemas e ganchos emocionais para capturar a atenção de quem está rolando o feed. Desafia o senso comum, estimula debates saudáveis nos comentários e usa narrativa magnética para transformar informações técnicas em textos mais instigantes. Aplique de forma FORTE em redes sociais (carrossel, stories, post). No blog-mural, aplique de forma MÍNIMA e SUTIL, preservando sobriedade editorial.",
+    "Hand-drawn analog illustration with handmade aesthetic that simulates human strokes. Technical ink drawing style, detailed hatching for shading and soft watercolor fills in sober colors. Background is clean or simulates the paper texture of a scientific field notebook, valuing the organic stroke and artistic expressiveness.",
 };
 
 // ---------- Rótulos de público-alvo ----------
@@ -29,16 +28,20 @@ export const AUDIENCE_LABEL: Record<string, string> = {
     "Pessoas diretamente impactadas pelo tema. Foco em relevância e acessibilidade, com aprofundamento moderado e linguagem humanizada: o leitor precisa entender bem o impacto dos estudos na vida de pessoas afetadas pelo tema. Diretrizes: linguagem humanizada, mais simples e menos formal; mais cuidado emocional e mais clareza prática; explicar sem pressupor repertório técnico; citar dados técnicos de forma didática e empática; focar nas consequências práticas dos estudos na vida das pessoas impactadas; evitar sensacionalismo; NUNCA prometer 'cura' ou 'revolução' se isso não estiver explicitamente nos estudos. No texto principal do blog-mural, referir-se às fontes no final de forma simplificada.",
 };
 
+// ---------- Sufixo técnico padrão para QUALQUER prompt de imagem ----------
+const IMAGE_TECH_SUFFIX = "Square 1:1, no text, no letters, leave subject roughly centered.";
+
 // ---------- Sufixo padrão para QUALQUER prompt de ilustração de carrossel ----------
-// Aplicado em todas as imagens 1:1 que servem de fundo dos slides.
-export function buildImagePrompt(base: string): string {
-  return `${base}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
+// `imageStyle` é a descrição visual (de IMAGE_STYLES) escolhida pelo usuário.
+export function buildImagePrompt(base: string, imageStyle?: string): string {
+  const style = imageStyle ? `${imageStyle} ` : "";
+  return `${style}${base}. ${IMAGE_TECH_SUFFIX}`;
 }
 
 // ---------- Sufixo do prompt da ilustração principal (blog-topo / base do carrossel) ----------
-// Hoje é igual ao buildImagePrompt, mas mantido separado caso queira diferenciar no futuro.
-export function buildIllustrationPrompt(base: string): string {
-  return `${base}. Editorial illustration, square 1:1, no text, no letters, leave subject roughly centered.`;
+export function buildIllustrationPrompt(base: string, imageStyle?: string): string {
+  const style = imageStyle ? `${imageStyle} ` : "";
+  return `${style}${base}. ${IMAGE_TECH_SUFFIX}`;
 }
 
 // ---------- SYSTEM PROMPT da geração de texto ----------
