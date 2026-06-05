@@ -626,7 +626,7 @@ Deno.serve(async (req) => {
         if (c1Prompt) {
           try {
             const tImg = Date.now();
-            c1Illu = await generateImage(buildImagePrompt(c1Prompt));
+            c1Illu = await generateImage(buildImagePrompt(c1Prompt, imageStyle));
             logStep(prefix, "ilustração própria gerada", tImg, ` bytes=${c1Illu.length}`);
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
