@@ -422,11 +422,11 @@ Deno.serve(async (req) => {
       ? paperNames.map((p, i) => `${i + 1}. ${p.split("/").pop()}`).join("\n")
       : "Nenhum paper enviado.";
 
-    const commStyle = COMM_STYLES[prefs?.communication_style ?? "style1"];
+    const imageStyle = IMAGE_STYLES[prefs?.communication_style ?? "style1"];
     const audience = AUDIENCE_LABEL[interaction.audience];
     const projectInfo = `Projeto: ${prefs?.project_name ?? "—"}\nObjetivos: ${prefs?.project_details ?? "—"}\nVieses a evitar: ${prefs?.biases_to_avoid ?? "—"}`;
 
-    const systemPrompt = buildSystemPrompt({ projectInfo, commStyle, audience, sourcesContext });
+    const systemPrompt = buildSystemPrompt({ projectInfo, audience, sourcesContext });
 
     // Extração estruturada via tool calling (schema em ./prompts.ts)
     const tool = contentPackTool;
