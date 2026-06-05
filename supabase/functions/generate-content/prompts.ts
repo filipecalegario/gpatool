@@ -177,7 +177,7 @@ export const contentPackTool = {
         carousel_slide3_p2: {
           type: "string",
           description:
-            "Slide 3 do carrossel - parágrafo 2. SEM emojis. Complementa o parágrafo 1, com base nos artigos enviados. IDEAL entre 170 e 210 caracteres. A SOMA dos dois parágrafos do slide 3 deve ficar IDEALMENTE entre 340 e 400 caracteres, máximo absoluto 420. Estilo de comunicação FORTE. OBRIGATÓRIO: cada parágrafo deve terminar em frase completa.",
+            "Slide 3 do carrossel - parágrafo 2. SEM emojis. Complementa o parágrafo 1, com base nos artigos enviados. IDEAL entre 170 e 210 caracteres. A SOMA dos dois parágrafos do slide 3 deve ficar IDEALMENTE entre 340 e 400 caracteres, máximo absoluto 420. OBRIGATÓRIO: cada parágrafo deve terminar em frase completa.",
         },
         carousel_slide4_cta: {
           type: "string",
