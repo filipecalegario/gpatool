@@ -140,18 +140,23 @@ export const contentPackTool = {
         },
         blog_title: {
           type: "string",
-          description: "Título para blog (até 75 caracteres). Baseado nos artigos enviados.",
+          description:
+            "Título para blog (até 75 caracteres). Deve ser baseado principalmente no artigo principal da geração. Deve resumir com clareza o foco central do texto, ser direto, informativo e atrativo.",
         },
-        blog_subtitle: { type: "string", description: "Subtítulo (até 50 caracteres)." },
+        blog_subtitle: {
+          type: "string",
+          description:
+            "Subtítulo para blog (até 50 caracteres). Deve funcionar como uma legenda curta que destaque rapidamente o ponto forte do texto, com base no artigo principal. Complementa o título sem repetir a mesma ideia.",
+        },
         blog_text: {
           type: "string",
           description:
-            "Texto principal do blog-mural (~4000 caracteres). Base factual: SOMENTE os artigos enviados. Tom editorial sóbrio. Profundidade/linguagem segundo o público-alvo. O projeto cadastrado deve aparecer APENAS no fechamento como CTA convidando o leitor a acompanhar o projeto divulgador — nunca como fonte científica.",
+            "Texto principal do blog-mural (~4000 caracteres). Base factual: SOMENTE os artigos enviados nesta geração de conteúdo. Tom editorial sóbrio. Profundidade e linguagem segundo o público-alvo. Estruture o texto com: (1) um parágrafo introdutório claro, que apresente o foco principal do artigo; (2) desenvolvimento com os pontos, dados, resultados, alertas, descobertas, recomendações ou implicações mais relevantes; (3) uma conclusão forte, clara e significativa. Identifique o melhor ângulo editorial do artigo principal e transforme os achados em uma narrativa fluida, sem distorcer a ciência, sem excesso de informação e sem generalizações vagas. O projeto cadastrado deve aparecer APENAS no fechamento, como CTA para acompanhar o projeto divulgador — nunca como fonte científica.",
         },
         blog_sources_abnt: {
           type: "string",
           description:
-            "Fontes em formato ABNT, referentes APENAS aos artigos enviados. Nível de formalidade conforme o público-alvo (mais simplificado para geral/impactado; mais rigoroso para especialista).",
+            "Fontes em formato ABNT, referentes APENAS aos artigos enviados. Use somente metadados que estejam claramente apoiados nos arquivos. Se algum campo estiver incerto, omita-o em vez de inventar. Nível de formalidade conforme o público-alvo: mais simplificado para geral/impactado e mais rigoroso para especialista.",
         },
         social_post: {
           type: "string",
