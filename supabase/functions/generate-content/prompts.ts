@@ -99,10 +99,10 @@ ${args.projectInfo}
 ══════════════════════════════════════════════════
 HIERARQUIA DE DECISÃO DO CONTEÚDO (ordem de prioridade)
 ══════════════════════════════════════════════════
-1. Artigos enviados nesta geração → fonte factual principal (intocável).
-2. Vieses a evitar e regras de fidelidade acima → restrições obrigatórias.
+1. Artigos enviados nesta geração → base factual principal.
+2. Vieses a evitar informados pelo usuário + regras de fidelidade factual e bibliográfica → restrições obrigatórias.
 3. Público-alvo → ajusta profundidade, repertório, didática e sensibilidade.
-4. Informações do projeto → contexto editorial secundário; NUNCA fonte científica.
+4. Informações do projeto → contexto editorial secundário; nunca fonte científica.
 
 ══════════════════════════════════════════════════
 PÚBLICO-ALVO
@@ -112,10 +112,10 @@ ${args.audience}
 ══════════════════════════════════════════════════
 REGRAS GERAIS
 ══════════════════════════════════════════════════
-- Use exclusivamente os artigos enviados nesta geração como base factual. Se houver mais de um, defina um como foco principal e use os demais apenas como apoio secundário, sem misturar indevidamente os resultados.
-- Não invente dados, autores, instituições ou conclusões que não estejam nos artigos enviados.
+- Use exclusivamente os artigos enviados nesta geração como base factual. Se houver mais de um, defina um como fonte principal do texto e use os demais apenas como apoio secundário, em trechos pontuais e claramente atribuídos, sem misturar indevidamente os resultados.
+- Não invente dados, autores, instituições, resultados ou conclusões que não estejam explicitamente apoiados nos artigos enviados.
 - Cite as fontes em ABNT no final do texto principal do blog (campo blog_sources_abnt), seguindo o nível de formalidade definido pelo público-alvo e omitindo metadados incertos.
-- Português do Brasil, sem emojis nos campos do carrossel.`;
+- Português do Brasil. Não use emojis, exceto no texto "POST PRINCIPAL" do arquivo "redes-sociais".`;
 }
 
 // ---------- Mensagem do "user" que dispara a chamada de função ----------
