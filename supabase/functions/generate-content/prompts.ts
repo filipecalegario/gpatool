@@ -10,11 +10,9 @@
 // de carrossel/stories). NÃO influencia a geração de texto.
 export const IMAGE_STYLES: Record<string, string> = {
   style1:
-    "Photorealistic editorial photography with extreme photorealism and editorial-grade quality. Natural studio lighting, sharp focus on central elements and a soft bokeh background. Textures, surfaces and reflections must be biologically and physically accurate.",
-  style2:
-    "Stylized 3D illustration: high-depth tridimensional digital rendering inspired by sci-fi 3D animation. Clean, polished and stylized surfaces, soft shading and controlled volumetric lighting that highlights volumes and contours.",
-  style3:
-    "Hand-drawn analog illustration with handmade aesthetic that simulates human strokes. Technical ink drawing style, detailed hatching for shading and soft watercolor fills in sober colors. Background is clean or simulates the paper texture of a scientific field notebook, valuing the organic stroke and artistic expressiveness.",
+    "Fotografia realista e qualidade profissional. Iluminação natural, foco nítido nos elementos centrais e fundo com desfoque suave. Texturas, superfícies e reflexos devem ser biologicamente e fisicamente precisos.",
+  style2: "Ilustração 3D: renderização digital inspirada em filmes de animação 3D de ficção científica.",
+  style3: "Desenho manual em papel, com acabamento preto e branco ou colorido, em lápis, pincel ou caneta digital.",
 };
 
 // ---------- Rótulos de público-alvo ----------
@@ -45,11 +43,7 @@ export function buildIllustrationPrompt(base: string, imageStyle?: string): stri
 }
 
 // ---------- SYSTEM PROMPT da geração de texto ----------
-export function buildSystemPrompt(args: {
-  projectInfo: string;
-  audience: string;
-  sourcesContext: string;
-}): string {
+export function buildSystemPrompt(args: { projectInfo: string; audience: string; sourcesContext: string }): string {
   return `Você é um assistente de divulgação científica brasileiro. Sua tarefa é gerar conteúdos editoriais a partir de artigos científicos enviados pelo usuário, respeitando rigorosamente a hierarquia abaixo.
 
 ══════════════════════════════════════════════════
