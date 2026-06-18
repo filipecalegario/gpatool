@@ -1,84 +1,77 @@
 
-# GPA-Tool — Protótipo Funcional
+# Plano — Injeção real de PDFs no modelo (GPA-Tool)
 
-Ferramenta de geração automatizada de conteúdos para divulgação científica, a partir de PDFs de estudos. O sistema lê os papers, gera textos (blog, redes sociais) e imagens (topo de blog, carrossel Instagram, Stories) usando IA, e envia tudo por e-mail.
+## 1. Diagnóstico do estado atual
 
-## Decisões aprovadas
-- **Escopo**: protótipo funcional completo (IA real para texto e imagens, e-mail real com anexos)
-- **Login**: e-mail/senha via Lovable Cloud (rotulado como "Entrar")
-- **Layouts**: 2 templates placeholder (estilo 1 e estilo 2) que você poderá substituir depois
-- **Admin**: incluído nesta versão
+Hoje, em `supabase/functions/generate-content/index.ts` (linhas 419-423), o sistema só lê os **nomes dos arquivos** do bucket `papers` e injeta isso no `sourcesContext`. O modelo nunca vê o conteúdo dos artigos. Toda a "REGRA DE BASE FACTUAL" do `prompts.ts` opera sobre nomes de arquivos — daí a baixa fidelidade científica, o subuso de números e os erros bibliográficos relatados.
 
-## Backend e infraestrutura
-- **Lovable Cloud** habilitado (banco + auth + storage + e-mail)
-- **Lovable AI Gateway** para geração de texto (Gemini) e imagens (Nano Banana)
-- **Lovable Emails** para envio com anexos via link (download direto do Storage)
-- **Tabelas**:
-  - `profiles` — dados do usuário
-  - `user_roles` — papéis (`user`, `admin`) em tabela separada
-  - `preferences` — configurações iniciais (link Drive, projeto, vieses, marca, estilos)
-  - `interactions` — cada geração de conteúdo (público-alvo, data, fontes usadas, status)
-  - `interaction_files` — arquivos gerados (DOC unificado, imagens) com nomes padronizados
-- **Storage buckets**: `papers` (PDFs enviados), `brand-logos`, `generated-content` (output arquivado para admin)
+## 2. Solução proposta: input multimodal nativo do Gemini
 
-## Fluxo do usuário (linear, máx. 3 cliques após config)
+O modelo já em uso (`google/gemini-2.5-flash`) aceita PDFs diretamente como blocos multimodais via Lovable AI Gateway, lendo **texto, tabelas, figuras e esquemas** nativamente — sem precisar de extrator de PDF rodando no edge (que de fato não roda bem em Deno/Workers).
 
-### 1. Login / Cadastro
-- Tela única, e-mail e senha
-- E-mail de confirmação de cadastro com texto placeholder ("Testando 1 2 3…") — editável depois
+Formato aceito pelo gateway no `messages[].content`:
+```
+{ type: "file", file: { filename: "artigo.pdf", file_data: "data:application/pdf;base64,..." } }
+```
 
-### 2. Configurações iniciais (3 etapas, primeira interação apenas)
-- **Etapa 1**: link da pasta do Drive + dica explicativa
-- **Etapa 2**: nome do projeto, detalhes/objetivos, vieses a evitar + dica
-- **Etapa 3**: upload da marca, escolha entre Estilo de Layout 1/2 (com preview), escolha entre Estilo de Comunicação 1/2/3 + dica
-- **Tela de confirmação** com lista do que será gerado a cada interação
+### Fluxo novo no edge function
+1. Baixar cada PDF de `paperPaths` via `supabase.storage.from("papers").download(path)` (já temos service role).
+2. Converter cada PDF para base64.
+3. Montar a mensagem do usuário como array de blocos:
+   - 1 bloco `text` com `USER_TRIGGER_MESSAGE` + marcação de qual é o **artigo principal** (o primeiro da lista) e quais são **secundários**.
+   - N blocos `file` com os PDFs (ordem preservada: primeiro = principal).
+4. `sourcesContext` no system prompt deixa de listar só nomes — passa a listar `1. PRINCIPAL: nome.pdf` / `2. SECUNDÁRIO: nome.pdf`, alinhado à ordem dos blocos `file`.
 
-> **Observação sobre o Drive**: como integração real com Google Drive exige OAuth do Google, neste protótipo a "pasta do Drive" será simulada por um **upload direto de PDFs** (drag-and-drop) que substitui a pasta. O link do Drive fica salvo como referência/metadado. Posso adicionar OAuth Drive numa segunda iteração.
+## 3. Sustentabilidade do envio de até 3 artigos
 
-### 3. Tela inicial (uso recorrente)
-- Seletor de público-alvo (Geral / Especialista / Impactado)
-- Texto explicativo
-- Botão **"Gerar conteúdo"**
+**É sustentável**, com ressalvas controláveis:
 
-### 4. Tela de processamento
-- "Aguarde! estamos analisando e gerando o seu conteúdo"
-- Backend: lê PDFs → seleciona até 3 fontes mais sinérgicas → gera todos os textos e imagens via IA → encaixa textos nos templates de layout → arquiva tudo no Storage → envia e-mail com links de download
+- **Janela de contexto:** Gemini 2.5 Flash tem 1M tokens de entrada. Um artigo científico típico (10-30 páginas, ~150 dpi) consome 5-15k tokens (texto) + ~258 tokens por página de imagem renderizada. 3 artigos densos ficam folgadamente dentro do limite.
+- **Tamanho do payload HTTP:** 3 PDFs de até ~8 MB cada → ~32 MB em base64. O Lovable AI Gateway suporta. Se um usuário enviar PDFs muito pesados (escaneados), pode estourar — mitigamos com um limite por arquivo (ex.: 15 MB) validado no upload e no edge.
+- **Latência e custo:** cada PDF aumenta o tempo da chamada de texto em alguns segundos e o custo por geração. Para 3 artigos isso é aceitável dado o objetivo do produto (qualidade científica). Hoje a chamada de texto é feita 1 vez por geração — não há multiplicação.
+- **Tool calling + multimodal:** `gemini-2.5-flash` suporta PDF + tool calling na mesma chamada, então `contentPackTool` continua funcionando sem mudar o schema.
 
-### 5. Tela final
-- "O seu conteúdo foi gerado e enviado para o seu e-mail…"
-- Botão "Voltar para tela inicial"
+**Conclusão:** mantemos 3 artigos. Não recomendo limitar a 1.
 
-### Conteúdos gerados a cada interação
-- **DOC blog/mural**: título (75c), subtítulo (50c), texto principal (4000c), fontes em ABNT
-- **DOC redes sociais**: descrição de post (800c), 4 textos para feed Instagram, 1 texto para Stories
-- **Imagem topo blog** 16:9 (sem texto)
-- **4 imagens carrossel** 4:5 (com textos encaixados no template)
-- **1 imagem Stories** 9:16 (com texto encaixado no template)
-- **Arquivo fixo de dicas** (configurável)
-- **Arquivo de metadados** (JSON): data/hora, fontes, configurações, modelos usados
+## 4. Avaliação do prompt atual ("REGRA DE BASE FACTUAL")
 
-## Tela de Preferências e Histórico
-- Acessível pelo menu (única área fora do fluxo linear)
-- Editar todas as configurações iniciais
-- Lista de interações anteriores com botão **"Re-enviar arquivos"**
-- Mensagem institucional sobre o projeto UFPE
+O texto está bom em **intenção**, mas hoje opera no vazio (sem conteúdo real). Quando os PDFs passarem a chegar de fato, sugiro 2 ajustes pequenos no `buildSystemPrompt`:
 
-## Área Administrativa
-- **Login separado** (e-mail/senha com role `admin`)
-- **Relatório em tabela** com export CSV/Excel: nome, e-mail, projeto, link Drive, estilo de layout, estilo de comunicação
-- **Lista global de interações** (mais antiga → recente) com links para o DOC unificado e imagens individuais arquivadas
-- Bucket interno organizado por usuário/projeto/data, com nomes padronizados conforme spec
+a) Substituir "Use EXCLUSIVAMENTE os arquivos enviados" por uma formulação que reconheça que os PDFs estão **anexados nesta mesma mensagem** como blocos de arquivo, e que a ordem define principal vs. secundário (espelha o que o código vai montar). Isso reduz ambiguidade quando o modelo "vê" os PDFs.
 
-## Feedbacks de e-mail
-- Confirmação de cadastro (texto placeholder editável)
-- Entrega de arquivos: assunto "Baixe seus arquivos de divulgação científica do GPA-Tool" + corpo placeholder + links para download dos arquivos no Storage
+b) Adicionar uma linha curta sobre **figuras/esquemas/tabelas**: "Quando o artigo principal contiver figuras, gráficos ou esquemas relevantes, descreva-os e/ou use seus dados quando isso aumentar a fidelidade — não os ignore." Hoje o prompt foca só em texto e números; o ganho de habilitar PDFs reais é justamente também ler as figuras.
 
-## Design
-- Interface limpa e didática, cores pastéis claras, alto contraste
-- Tipografia legível, espaçamento generoso
-- Foco em fluxo linear; sem dashboards no lado do usuário
+Nada mais precisa mudar. As regras de ABNT, separação projeto×fonte, e priorização de quantitativos continuam válidas e ficam mais efetivas.
 
-## Limitações conhecidas do protótipo (a evoluir)
-- Pasta do Drive simulada por upload de PDFs (OAuth Drive numa próxima fase)
-- Layouts placeholder simples (você fornecerá os PSDs/PNGs definitivos)
-- Anexos de e-mail entregues via link de download (padrão Lovable Emails)
+## 5. Mudanças concretas
+
+**Arquivo: `supabase/functions/generate-content/index.ts`**
+- Nova função `loadPapersAsParts(supabase, paperPaths)`: baixa do bucket `papers`, devolve `{ blocks: FileBlock[], summary: string }` onde `summary` é o novo `sourcesContext` com marcação PRINCIPAL/SECUNDÁRIO.
+- Validação: rejeitar PDFs > 15 MB com mensagem clara ao usuário.
+- Substituir o array `messagesForAI` para usar `content` como array de blocos no `role: "user"` (o `system` continua string).
+- Tratamento de erro: se o download de qualquer PDF falhar, abortar a geração com erro explícito (não silenciar).
+
+**Arquivo: `supabase/functions/generate-content/prompts.ts`**
+- `buildSystemPrompt`: ajustes (a) e (b) descritos na seção 4.
+- `USER_TRIGGER_MESSAGE`: adicionar uma frase apontando para os PDFs anexados ("Os artigos científicos estão anexados nesta mensagem como arquivos PDF, na ordem: principal primeiro, secundários depois.").
+
+**Sem mudanças** em: schema `contentPackTool`, pipeline de imagens, layouts, composição, UI, banco de dados, RLS, buckets.
+
+## 6. Validação após build
+
+1. Gerar com 1 PDF real → conferir que números/amostras do PDF aparecem no blog/carrossel.
+2. Gerar com 2 PDFs (1 principal + 1 secundário) → conferir que o secundário só aparece em trechos atribuídos.
+3. Gerar com 3 PDFs → conferir tempo de resposta e ausência de erro 413/timeout.
+4. Tentar enviar PDF > 15 MB → conferir mensagem de erro amigável.
+5. Conferir logs do edge: `paperBlocks=N totalBytes=X` para diagnóstico.
+
+## 7. Riscos e mitigação
+
+- **Payload grande ocasional:** limite de 15 MB/PDF + erro claro.
+- **PDF escaneado sem OCR embutido:** Gemini faz OCR multimodal nativamente, mas qualidade cai. Documentar no UI futuramente — não bloqueante agora.
+- **Falha de download do storage:** abortamos a geração em vez de seguir sem o PDF (evita silenciosamente gerar conteúdo "no escuro" como hoje).
+
+## 8. Arquitetura preservada
+
+- Mesma edge function, mesmo modelo, mesmo schema de tool, mesmo pipeline de imagens, mesmos buckets.
+- A mudança é localizada em **como a mensagem do usuário é montada** + 2 retoques de prompt.
