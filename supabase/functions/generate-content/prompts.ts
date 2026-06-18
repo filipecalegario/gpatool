@@ -122,7 +122,7 @@ REGRAS GERAIS
 
 // ---------- Mensagem do "user" que dispara a chamada de função ----------
 export const USER_TRIGGER_MESSAGE =
-  "Gere o pacote completo de conteúdos agora. Responda OBRIGATORIAMENTE chamando a função generate_content_pack.";
+  "Os artigos científicos estão anexados nesta mensagem como arquivos PDF, na ordem: PRIMEIRO = artigo principal; demais = artigos secundários de apoio. Leia integralmente os PDFs (texto, tabelas, figuras e esquemas) e gere o pacote completo de conteúdos agora. Responda OBRIGATORIAMENTE chamando a função generate_content_pack.";
 
 // ---------- TOOL CALLING: schema do pacote de conteúdo ----------
 // As `description` aqui guiam o modelo — edite-as para mudar instruções,
