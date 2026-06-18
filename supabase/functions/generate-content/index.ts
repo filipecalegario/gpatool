@@ -416,11 +416,44 @@ Deno.serve(async (req) => {
       .eq("user_id", interaction.user_id)
       .maybeSingle();
 
-    // Resumo dos PDFs (apenas nomes — extração completa de PDF não roda em edge)
+    // Baixar PDFs do bucket `papers` e anexar como blocos multimodais (Gemini lê PDF nativamente)
     const paperNames = (paperPaths as string[] | undefined) ?? [];
-    const sourcesContext = paperNames.length
-      ? paperNames.map((p, i) => `${i + 1}. ${p.split("/").pop()}`).join("\n")
+    const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB por PDF
+    const paperBlocks: { type: "file"; file: { filename: string; file_data: string } }[] = [];
+    const sourceLines: string[] = [];
+    let totalPdfBytes = 0;
+    for (let i = 0; i < paperNames.length; i++) {
+      const path = paperNames[i];
+      const filename = path.split("/").pop() ?? `artigo-${i + 1}.pdf`;
+      const tDl = Date.now();
+      const { data: blob, error } = await supabase.storage.from("papers").download(path);
+      if (error || !blob) {
+        throw new Error(`Falha ao baixar PDF "${filename}": ${error?.message ?? "arquivo indisponível"}`);
+      }
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      if (buf.length > MAX_PDF_BYTES) {
+        throw new Error(`O arquivo "${filename}" tem ${(buf.length / 1024 / 1024).toFixed(1)} MB. O limite por PDF é 15 MB.`);
+      }
+      // base64 sem estourar stack
+      let bin = "";
+      const CHUNK = 0x8000;
+      for (let j = 0; j < buf.length; j += CHUNK) {
+        bin += String.fromCharCode(...buf.subarray(j, j + CHUNK));
+      }
+      const b64 = btoa(bin);
+      paperBlocks.push({
+        type: "file",
+        file: { filename, file_data: `data:application/pdf;base64,${b64}` },
+      });
+      const role = i === 0 ? "PRINCIPAL" : "SECUNDÁRIO";
+      sourceLines.push(`${i + 1}. ${role}: ${filename}`);
+      totalPdfBytes += buf.length;
+      logStep(modePrefix, `pdf carregado [${role}]`, tDl, ` file=${filename} bytes=${buf.length}`);
+    }
+    const sourcesContext = sourceLines.length
+      ? sourceLines.join("\n")
       : "Nenhum paper enviado.";
+    logStep(modePrefix, "pdfs prontos", undefined, ` count=${paperBlocks.length} totalBytes=${totalPdfBytes}`);
 
     const imageStyle = IMAGE_STYLES[prefs?.communication_style ?? "style1"];
     const audience = AUDIENCE_LABEL[interaction.audience];
@@ -431,9 +464,13 @@ Deno.serve(async (req) => {
     // Extração estruturada via tool calling (schema em ./prompts.ts)
     const tool = contentPackTool;
 
+    const userContent: unknown[] = [
+      { type: "text", text: USER_TRIGGER_MESSAGE },
+      ...paperBlocks,
+    ];
     const messagesForAI: unknown[] = [
       { role: "system", content: systemPrompt },
-      { role: "user", content: USER_TRIGGER_MESSAGE },
+      { role: "user", content: userContent },
     ];
     let toolCall: { function: { arguments: string } } | undefined;
     const MAX_ATTEMPTS = 3;
