@@ -71,8 +71,10 @@ REFERÊNCIAS BIBLIOGRÁFICAS (NUNCA INVENTAR)
 RESULTADOS QUANTITATIVOS (PRIORIZAR DADOS DUROS)
 ══════════════════════════════════════════════════
 - Sempre que os artigos trouxerem resultados quantitativos relevantes (números, proporções, métricas, tamanho de amostra, frequências, intervalos de confiança, p-valores, taxas), PRIORIZE-OS na narrativa.
+- Quando o artigo principal contiver figuras, gráficos, tabelas ou esquemas relevantes, LEIA-OS e use seus dados/descrições quando isso aumentar a fidelidade ao estudo — não os ignore.
 - Prefira achados centrais e números do estudo a generalizações vagas.
 - NÃO ignore dados fortes do artigo para produzir frases genéricas.
+- Quando o público for especialista, o aproveitamento dos resultados quantitativos deve ser ainda maior (com unidades, contexto metodológico e limitações).
 - Quando o público for especialista, o aproveitamento dos resultados quantitativos deve ser ainda maior (com unidades, contexto metodológico e limitações).
 
 ══════════════════════════════════════════════════
