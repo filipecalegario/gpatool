@@ -270,7 +270,7 @@ function Onboarding() {
                 <CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-primary" />
                 <h2 className="text-2xl font-semibold">Tudo pronto!</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  A cada interação, você poderá enviar até 3 artigos científicos. O GPA-Tool
+                  A cada interação, você poderá enviar de 1 até 3 artigos científicos. O GPA-Tool
                   estudará cuidadosamente cada fonte e, com base nas suas opções de configuração,
                   criará e disponibilizará para download os seguintes conteúdos prontos para postar:
                 </p>
