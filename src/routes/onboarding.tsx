@@ -150,7 +150,7 @@ function Onboarding() {
                     rows={3}
                     value={biases}
                     onChange={(e) => setBiases(e.target.value)}
-                    placeholder="Ex.: linguagem capacitista, simplificações que distorçam o estudo, etc."
+                    placeholder="Liste aqui os cuidados necessários para que os conteúdos gerados sejam adequados ao público-alvo do seu projeto."
                   />
                 </div>
               </div>
