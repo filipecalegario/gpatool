@@ -117,7 +117,7 @@ function Onboarding() {
               <div className="mb-6">
                 <h2 className="text-2xl font-semibold">Sobre o seu projeto</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Informações sobre seu projeto orientam o tom e o foco do conteúdo gerado.
+                  Forneça as informações do projeto (ou instituição) através do qual você fará divulgação científica. Estas informações orientam o tom e o foco dos conteúdos gerados.
                 </p>
               </div>
               <div className="space-y-4">
