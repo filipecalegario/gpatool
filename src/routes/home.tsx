@@ -121,8 +121,9 @@ function Home() {
       <main className="mx-auto max-w-3xl px-6 py-12">
         <h1 className="text-3xl font-semibold tracking-tight">Vamos gerar conteúdo</h1>
         <p className="mt-2 text-muted-foreground">
-          Selecione o público-alvo, envie até 3 PDFs dos estudos e baixe os arquivos gerados
-          aqui mesmo.
+          Selecione o público-alvo do conteúdo que será gerado e envie até 3 PDFs de estudos
+          que sejam relacionados ao mesmo tema. Em instantes, o GPA-Tool criará os conteúdos
+          prontos para você baixar, validar e publicar.
         </p>
 
         <Card className="mt-8 p-6">
@@ -149,8 +150,9 @@ function Home() {
         <Card className="mt-4 p-6">
           <Label className="text-base">PDFs dos estudos</Label>
           <p className="mt-1 text-sm text-muted-foreground">
-            Envie até 3 artigos científicos em PDF por interação. A IA vai usá-los como base
-            para gerar os conteúdos sinérgicos com o seu projeto.{" "}
+            Envie até 3 artigos científicos em PDF por interação. Ao enviar mais de um, a IA
+            vai considerar sempre o primeiro arquivo como a fonte principal e foco do conteúdo
+            gerado, enquanto os demais servirão como fontes secundárias de informação.{" "}
             <span className="font-medium">
               Limite: 3 PDFs por vez ({files.length}/{MAX_FILES} selecionados).
             </span>

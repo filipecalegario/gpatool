@@ -67,7 +67,7 @@ function LoginPage() {
           <div className="text-center">
             <h1 className="text-2xl font-semibold tracking-tight">GPA-Tool</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Divulgação científica automatizada
+              Divulgação científica automatizada: Envie artigos e gere conteúdos para Blog e Redes Sociais, com um clique.
             </p>
           </div>
         </div>

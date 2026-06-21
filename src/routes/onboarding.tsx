@@ -117,7 +117,7 @@ function Onboarding() {
               <div className="mb-6">
                 <h2 className="text-2xl font-semibold">Sobre o seu projeto</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Informações sobre seu projeto orientam o tom e o foco do conteúdo gerado.
+                  Forneça as informações do projeto (ou instituição) através do qual você fará divulgação científica. Estas informações orientam o tom e o foco dos conteúdos gerados.
                 </p>
               </div>
               <div className="space-y-4">
@@ -150,15 +150,14 @@ function Onboarding() {
                     rows={3}
                     value={biases}
                     onChange={(e) => setBiases(e.target.value)}
-                    placeholder="Ex.: linguagem capacitista, simplificações que distorçam o estudo, etc."
+                    placeholder="Liste aqui os cuidados necessários para que os conteúdos gerados sejam adequados ao público-alvo do seu projeto."
                   />
                 </div>
               </div>
               <div className="mt-4 flex items-start gap-2 rounded-lg bg-secondary/50 p-3 text-sm">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <p className="text-muted-foreground">
-                  <strong className="text-foreground">Dica:</strong> seja específico. "Evitar
-                  linguagem alarmista sobre saúde mental" funciona melhor que "evitar exageros".
+                  <strong className="text-foreground">Não se preocupe!</strong> Se necessário, você poderá atualizar estas informações mais tarde, em "Preferências".
                 </p>
               </div>
             </>
@@ -211,8 +210,8 @@ function Onboarding() {
                   <Label>Estilo de layout</Label>
                   <div className="grid grid-cols-2 gap-3">
                     {[
-                      { id: "style1" as const, src: layout1, label: "Estilo 1 — orgânico" },
-                      { id: "style2" as const, src: layout2, label: "Estilo 2 — editorial" },
+                      { id: "style1" as const, src: layout1, label: "Estilo 1 — clever marfim" },
+                      { id: "style2" as const, src: layout2, label: "Estilo 2 — sober dark" },
                     ].map((opt) => (
                       <button
                         key={opt.id}
@@ -259,8 +258,7 @@ function Onboarding() {
               <div className="mt-4 flex items-start gap-2 rounded-lg bg-secondary/50 p-3 text-sm">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <p className="text-muted-foreground">
-                  <strong className="text-foreground">Dica:</strong> você pode trocar tudo isso
-                  depois em "Preferências".
+                  <strong className="text-foreground">Dica:</strong> você poderá alterar estas configurações sempre que quiser, em "Preferências".
                 </p>
               </div>
             </>
@@ -272,7 +270,7 @@ function Onboarding() {
                 <CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-primary" />
                 <h2 className="text-2xl font-semibold">Tudo pronto!</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  A cada interação, você poderá enviar até 3 artigos científicos. O GPA-Tool
+                  A cada interação, você poderá enviar de 1 até 3 artigos científicos. O GPA-Tool
                   estudará cuidadosamente cada fonte e, com base nas suas opções de configuração,
                   criará e disponibilizará para download os seguintes conteúdos prontos para postar:
                 </p>
@@ -281,10 +279,10 @@ function Onboarding() {
                 {[
                   "1 documento (DOC) para blog/mural com título, subtítulo, texto principal e fontes em ABNT",
                   "1 documento (DOC) para redes sociais com texto de post, 4 textos de feed e 1 de Stories",
-                  "1 imagem 16:9 para topo de blog",
+                  "1 imagem 16:9 para topo de blog ou para a publicação de artigos no LinkedIn, Notion, etc.",
                   "4 imagens 4:5 para carrossel de Instagram",
                   "1 imagem 9:16 para Stories",
-                  "1 arquivo de dicas e 1 de metadados",
+                  "1 arquivo de metadados",
                 ].map((t) => (
                   <li key={t} className="flex items-start gap-2 rounded-lg bg-secondary/40 p-3">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
