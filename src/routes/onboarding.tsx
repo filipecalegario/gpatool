@@ -157,8 +157,7 @@ function Onboarding() {
               <div className="mt-4 flex items-start gap-2 rounded-lg bg-secondary/50 p-3 text-sm">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <p className="text-muted-foreground">
-                  <strong className="text-foreground">Dica:</strong> seja específico. "Evitar
-                  linguagem alarmista sobre saúde mental" funciona melhor que "evitar exageros".
+                  <strong className="text-foreground">Não se preocupe!</strong> Se necessário, você poderá atualizar estas informações mais tarde, em "Preferências".
                 </p>
               </div>
             </>
