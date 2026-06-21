@@ -279,10 +279,10 @@ function Onboarding() {
                 {[
                   "1 documento (DOC) para blog/mural com título, subtítulo, texto principal e fontes em ABNT",
                   "1 documento (DOC) para redes sociais com texto de post, 4 textos de feed e 1 de Stories",
-                  "1 imagem 16:9 para topo de blog",
+                  "1 imagem 16:9 para topo de blog ou para a publicação de artigos no LinkedIn, Notion, etc.",
                   "4 imagens 4:5 para carrossel de Instagram",
                   "1 imagem 9:16 para Stories",
-                  "1 arquivo de dicas e 1 de metadados",
+                  "1 arquivo de metadados",
                 ].map((t) => (
                   <li key={t} className="flex items-start gap-2 rounded-lg bg-secondary/40 p-3">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
