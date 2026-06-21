@@ -150,8 +150,9 @@ function Home() {
         <Card className="mt-4 p-6">
           <Label className="text-base">PDFs dos estudos</Label>
           <p className="mt-1 text-sm text-muted-foreground">
-            Envie até 3 artigos científicos em PDF por interação. A IA vai usá-los como base
-            para gerar os conteúdos sinérgicos com o seu projeto.{" "}
+            Envie até 3 artigos científicos em PDF por interação. Ao enviar mais de um, a IA
+            vai considerar sempre o primeiro arquivo como a fonte principal e foco do conteúdo
+            gerado, enquanto os demais servirão como fontes secundárias de informação.{" "}
             <span className="font-medium">
               Limite: 3 PDFs por vez ({files.length}/{MAX_FILES} selecionados).
             </span>
