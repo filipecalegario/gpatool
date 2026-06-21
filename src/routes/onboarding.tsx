@@ -210,8 +210,8 @@ function Onboarding() {
                   <Label>Estilo de layout</Label>
                   <div className="grid grid-cols-2 gap-3">
                     {[
-                      { id: "style1" as const, src: layout1, label: "Estilo 1 — orgânico" },
-                      { id: "style2" as const, src: layout2, label: "Estilo 2 — editorial" },
+                      { id: "style1" as const, src: layout1, label: "Estilo 1 — clever marfim" },
+                      { id: "style2" as const, src: layout2, label: "Estilo 2 — sober dark" },
                     ].map((opt) => (
                       <button
                         key={opt.id}
