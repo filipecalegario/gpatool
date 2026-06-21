@@ -121,8 +121,9 @@ function Home() {
       <main className="mx-auto max-w-3xl px-6 py-12">
         <h1 className="text-3xl font-semibold tracking-tight">Vamos gerar conteúdo</h1>
         <p className="mt-2 text-muted-foreground">
-          Selecione o público-alvo, envie até 3 PDFs dos estudos e baixe os arquivos gerados
-          aqui mesmo.
+          Selecione o público-alvo do conteúdo que será gerado e envie até 3 PDFs de estudos
+          que sejam relacionados ao mesmo tema. Em instantes, o GPA-Tool criará os conteúdos
+          prontos para você baixar, validar e publicar.
         </p>
 
         <Card className="mt-8 p-6">
