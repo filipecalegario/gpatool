@@ -258,8 +258,7 @@ function Onboarding() {
               <div className="mt-4 flex items-start gap-2 rounded-lg bg-secondary/50 p-3 text-sm">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <p className="text-muted-foreground">
-                  <strong className="text-foreground">Dica:</strong> você pode trocar tudo isso
-                  depois em "Preferências".
+                  <strong className="text-foreground">Dica:</strong> você poderá alterar estas configurações sempre que quiser, em "Preferências".
                 </p>
               </div>
             </>
