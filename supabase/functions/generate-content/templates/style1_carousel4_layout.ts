@@ -8,7 +8,7 @@ export default {
     {
       "id": "main_title", "type": "text", "source": "blog_mural.main_title",
       "x": 540, "y": 188, "width": 880, "height": 175,
-      "textStyle": { "fontFamily": "Montserrat", "fontWeight": "700", "fontSize": 55, "color": "#000000", "textAlign": "left", "verticalAlign": "middle", "lineHeight": 1.1 },
+      "textStyle": { "fontFamily": "Montserrat", "fontWeight": "700", "fontSize": 55, "color": "#403324", "textAlign": "left", "verticalAlign": "middle", "lineHeight": 1.1 },
       "fitBehavior": { "mode": "shrink_to_fit", "minFontSize": 34, "allowWrap": true, "ellipsis": true }
     },
     {

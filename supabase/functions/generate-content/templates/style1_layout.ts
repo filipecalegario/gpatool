@@ -34,7 +34,7 @@ export default {
         "fontFamily": "Montserrat",
         "fontWeight": "700",
         "fontSize": 60,
-        "color": "#000000",
+        "color": "#403324",
         "textAlign": "left",
         "verticalAlign": "top",
         "lineHeight": 1.05
@@ -63,7 +63,7 @@ export default {
         "fontFamily": "Montserrat",
         "fontWeight": "400",
         "fontSize": 24,
-        "color": "#000000",
+        "color": "#403324",
         "textAlign": "left",
         "verticalAlign": "middle",
         "lineHeight": 1.0
