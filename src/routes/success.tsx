@@ -163,9 +163,26 @@ function Success() {
 
             {images.length > 0 && (
               <section>
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  <ImageIcon className="h-4 w-4" /> Imagens
-                </h3>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    <ImageIcon className="h-4 w-4" /> Imagens
+                  </h3>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground hover:text-primary">
+                        <Info className="h-3.5 w-3.5" /> Dicas de uso das imagens
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <ImageIcon className="h-5 w-5 text-primary" /> Dicas de uso das imagens
+                        </DialogTitle>
+                      </DialogHeader>
+                      <ImagesTipsContent />
+                    </DialogContent>
+                  </Dialog>
+                </div>
                 <ul className="divide-y rounded-lg border">
                   {images.map((l) => (
                     <li key={l.url} className="flex items-center justify-between gap-3 p-3">
