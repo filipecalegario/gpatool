@@ -7,6 +7,8 @@ import {
   buildIllustrationPrompt,
   buildSystemPrompt,
   contentPackTool,
+  blogTitleOnlyTool,
+  SHORTEN_TITLE_USER_MESSAGE,
   USER_TRIGGER_MESSAGE,
 } from "./prompts.ts";
 
