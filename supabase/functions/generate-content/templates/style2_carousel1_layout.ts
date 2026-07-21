@@ -11,7 +11,7 @@ export default {
     },
     {
       "id": "blog_title", "type": "text", "source": "blog_mural.title",
-      "x": 540, "y": 815, "width": 880, "height": 175, "maxChars": 75,
+      "x": 540, "y": 815, "width": 880, "height": 175, "maxChars": 80,
       "textStyle": { "fontFamily": "Montserrat", "fontWeight": "700", "fontSize": 55, "color": "#FFFFFF", "textAlign": "left", "verticalAlign": "middle", "lineHeight": 1.05 },
       "fitBehavior": { "mode": "shrink_to_fit", "minFontSize": 36, "allowWrap": true, "ellipsis": false }
     },
