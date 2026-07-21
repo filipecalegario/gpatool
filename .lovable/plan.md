@@ -1,48 +1,41 @@
-## Escopo
+## Contexto
 
-Trabalho exclusivamente na tela `/success` e no filtro do `dicas.txt`. Sem alterar prompts, templates, imagens ou lógica de geração.
+- Backend Lovable Cloud: saudável.
+- Policies do bucket `papers`: corretas (INSERT permite `{user_id}/...`, que é exatamente o path usado).
+- Requisição que falha: `POST storage/v1/object/papers/...` com `Failed to fetch` — sem status HTTP, ou seja, o navegador **abortou antes de receber resposta**. Não é RLS, não é CORS de servidor, não é 4xx/5xx.
+- O `INSERT` na tabela `interactions` (mesmo host Supabase) funciona no mesmo instante — então a rota até o Supabase está viva.
+- Código de upload em `src/routes/home.tsx` não mudou recentemente.
 
-## Arquivos modificados
+Isso quase sempre é: extensão do navegador, service worker antigo em cache, ou proxy/rede intermediário derrubando a conexão multipart.
 
-1. **`src/routes/success.tsx`** — todas as mudanças de UI:
-   - Trocar o parágrafo introdutório pelo novo texto.
-   - Filtrar `dicas.txt` da lista `links` (tanto do `sessionStorage` quanto do fallback via `interaction_files`), para não aparecer nem baixar.
-   - Adicionar botão discreto "Dicas de uso dos textos" ao lado do título "DOCUMENTOS".
-   - Adicionar botão discreto "Dicas de uso das imagens" ao lado do título "IMAGENS".
-   - Renderizar dois modais usando o `Dialog` do shadcn já presente no projeto (`@/components/ui/dialog`), com o conteúdo dos PDFs anexados transcrito como JSX estruturado (títulos, parágrafos, listas com ícones lucide discretos).
+## Passo 1 — Diagnóstico do lado do usuário (sem mexer no código)
 
-2. **`src/lib/tips-content.tsx`** (novo) — armazena o conteúdo dos dois pop-ups como componentes/constantes JSX. Mantém `success.tsx` enxuto e facilita edição futura do texto sem tocar em lógica.
+Peço para você, nesta ordem, até um deles funcionar:
 
-Nada mais é tocado.
+1. Abrir o preview em **aba anônima** (janela privada) — isso desabilita extensões e ignora service worker em cache.
+2. Se falhar, **desativar temporariamente a extensão de dark mode do Google Docs** e recarregar a aba normal.
+3. Se falhar, testar em **outra rede** (hotspot 4G do celular) — descarta proxy/firewall corporativo.
+4. Se falhar, testar em **outro navegador** (ex.: Firefox se está no Chrome).
 
-## Onde fica o conteúdo dos pop-ups
+Enquanto testa, abrir DevTools → aba **Network**, reproduzir o erro, clicar na requisição vermelha do `papers` e me mandar:
+- O que aparece em **Status** (deve estar `(failed) net::ERR_...`).
+- O texto exato do erro em **Response** / rodapé.
 
-Hard-coded em `src/lib/tips-content.tsx` como JSX estático (texto curto, ~1 página cada, transcrito dos PDFs `Dicas_de_uso_dos_TXTs_final.pdf` e `Dicas_de_uso_das_IMGs_final.pdf`). Sem fetch, sem storage, sem dependência de backend. Editar o texto no futuro = editar esse arquivo.
+Esse código `net::ERR_...` diz exatamente o que abortou (`BLOCKED_BY_CLIENT` = extensão; `NETWORK_CHANGED` = rede; `CONNECTION_RESET` = proxy; etc.).
 
-## Como o `dicas.txt` deixa de ser entregue
+## Passo 2 — Correção, dependendo do que o Passo 1 mostrar
 
-O arquivo continua sendo gerado pela edge function (não vou mexer em `index.ts`), mas é **filtrado no cliente** em `success.tsx`, em dois pontos:
+- **Se for extensão/rede** (`BLOCKED_BY_CLIENT`, `CONNECTION_RESET`, etc.): não há correção no app — é ambiente. Fim.
+- **Se falhar em aba anônima + 4G + outro navegador** (ou seja, é o app): aí sim entramos em correção de código. Nesse caso o plano vira:
+  1. Adicionar log detalhado no `catch` do upload em `src/routes/home.tsx` (nome do erro, mensagem, path, tamanho) e mostrar no toast, para termos evidência clara.
+  2. Implementar **retry automático** (até 2 tentativas com backoff curto) para o `supabase.storage.from("papers").upload(...)`, cobrindo falhas transitórias de rede.
+  3. Antes de subir, validar tamanho do PDF no cliente e avisar caso passe de um limite razoável (ex.: 15 MB), alinhado com o limite já usado no edge function.
+  4. Se o path continuar problemático, testar upload sem `upsert: true` para descartar conflito no servidor.
 
-- Ao carregar do `sessionStorage`: `links.filter(l => l.name !== "dicas.txt")`.
-- Ao carregar do fallback (`interaction_files`): mesmo filtro aplicado antes de gerar as signed URLs (evita até chamar `createSignedUrl` para ele).
+Sem intervir no pipeline de geração nem em nada de backend — só na camada de UI/upload do `home.tsx`.
 
-Efeito: o usuário não vê nem baixa `dicas.txt`. `blog-mural.doc`, `redes-sociais.doc`, `metadata.json` e as imagens continuam intactos. O arquivo ainda existe no bucket (histórico preservado), mas fica invisível na UI — que é o comportamento pedido ("deixar de entregar", sem mexer em backend).
+## Fora de escopo
 
-## Impacto no `generate-content`
-
-**Nenhum.** A edge function, prompts, templates, composição de imagens e geração de textos não são tocados. Também não altero migrations nem policies.
-
-## Comportamento dos modais
-
-Usando `Dialog` do shadcn (já usa Radix por baixo), ganho de graça:
-- fecha no botão X, ao clicar fora (overlay) e no Esc;
-- foco preso, acessível, responsivo;
-- rolagem interna via `max-h-[85vh] overflow-y-auto` no conteúdo;
-- estilos do sistema (tokens semânticos do projeto), sem cores hardcoded;
-- não abrem automaticamente — abertura só via `onClick` nos botões.
-
-Botões discretos: `variant="ghost"` `size="sm"` com ícone `Info` (lucide), ao lado dos títulos "DOCUMENTOS" e "IMAGENS".
-
-## Riscos
-
-Baixíssimo. Mudança confinada a uma rota de leitura. `dicas.txt` só some da UI; o pipeline segue igual. Sem migração de dados, sem redeploy de função.
+- Não vou mexer em nada do `supabase/functions/generate-content/`.
+- Não vou alterar policies, buckets, ou migrations.
+- Não vou tocar em templates/prompts.
