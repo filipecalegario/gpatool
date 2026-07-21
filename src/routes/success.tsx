@@ -73,7 +73,7 @@ function Success() {
           return;
         }
         const out: LinkItem[] = [];
-        for (const f of filesList) {
+        for (const f of visibleFiles) {
           const { data: signed } = await supabase.storage
             .from("generated-content")
             .createSignedUrl(f.storage_path, 60 * 60 * 24 * 7);
