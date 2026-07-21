@@ -220,15 +220,6 @@ function clampChars(s: string, max?: number, ellipsis = false): string {
   return ellipsis ? s.slice(0, Math.max(0, max - 1)) + "…" : s.slice(0, max);
 }
 
-// Normalização local do título — trim + colapso de espaços/quebras.
-// Mantida aqui para não criar dependência circular com index.ts.
-// O contrato é: o título já chega ≤80 chars validado pelo gate em index.ts;
-// aqui apenas normalizamos e usamos o texto completo, sem truncar.
-function normalizeTitle(s: string): string {
-  return (s ?? "").replace(/\s+/g, " ").trim();
-}
-
-
 async function drawText(
   canvas: Image,
   zone: Zone,
@@ -440,8 +431,7 @@ export async function composeFromTemplate(opts: {
     switch (zone.source) {
       case "blog_mural.title":
       case "blog_mural.main_title":
-        // Sem truncamento: o gate em index.ts garante ≤80. Aqui apenas normalizamos.
-        text = normalizeTitle(xt.main_title ?? opts.blogTitle);
+        text = clampChars(xt.main_title ?? opts.blogTitle, zone.maxChars, false);
         break;
       case "blog_mural.subtitle":
         text = clampChars(opts.blogSubtitle ?? "", zone.maxChars, false);

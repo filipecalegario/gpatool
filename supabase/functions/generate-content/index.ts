@@ -7,8 +7,6 @@ import {
   buildIllustrationPrompt,
   buildSystemPrompt,
   contentPackTool,
-  blogTitleOnlyTool,
-  SHORTEN_TITLE_USER_MESSAGE,
   USER_TRIGGER_MESSAGE,
 } from "./prompts.ts";
 
@@ -56,37 +54,6 @@ function logStep(prefix: string, step: string, start?: number, extra = "") {
 }
 
 // COMM_STYLES e AUDIENCE_LABEL agora vivem em ./prompts.ts
-
-// ---------- Título do blog: normalização + validação (≤80) + retry pontual ----------
-const BLOG_TITLE_MAX = 80;
-function normalizeTitle(s: string): string {
-  return (s ?? "").replace(/\s+/g, " ").trim();
-}
-async function ensureTitleWithinLimit(rawTitle: string, logPrefix: string): Promise<string> {
-  const first = normalizeTitle(rawTitle);
-  if (first.length <= BLOG_TITLE_MAX) return first;
-  logStep(logPrefix, `blog_title acima do limite (${first.length}>${BLOG_TITLE_MAX}) — retry pontual`);
-  const tRetry = Date.now();
-  const retryMessages: unknown[] = [
-    { role: "user", content: SHORTEN_TITLE_USER_MESSAGE(first) },
-  ];
-  const aiRes = await callAI(retryMessages, [blogTitleOnlyTool]);
-  const call = aiRes.choices?.[0]?.message?.tool_calls?.[0];
-  if (!call) throw new Error("Retry de blog_title falhou: modelo não retornou tool_call.");
-  let next = "";
-  try {
-    const parsed = JSON.parse(call.function.arguments);
-    next = normalizeTitle(parsed.blog_title ?? "");
-  } catch {
-    throw new Error("Retry de blog_title falhou: argumentos inválidos.");
-  }
-  logStep(logPrefix, `blog_title retry OK (${next.length} chars)`, tRetry);
-  if (!next || next.length > BLOG_TITLE_MAX) {
-    throw new Error(`blog_title continua acima de ${BLOG_TITLE_MAX} após retry (len=${next.length}).`);
-  }
-  return next;
-}
-
 
 async function callAI(messages: unknown[], tools?: unknown[]) {
   const body: Record<string, unknown> = {
@@ -171,8 +138,6 @@ Deno.serve(async (req) => {
         carousel_prompts?: string[];
       } | undefined;
       if (!cache) throw new Error("composition_cache ausente — execute phase2 primeiro");
-      // Gate obrigatório: título normalizado e ≤80 antes de qualquer composição, mesmo vindo do cache.
-      cache.blog_title = await ensureTitleWithinLimit(cache.blog_title, `${modePrefix} [title-gate/cache]`);
       const folder = `${interaction.user_id}/${interactionId}`;
       const layoutStyle = cache.layoutStyle;
       const projectName = prefs?.project_name ?? "";
@@ -532,8 +497,6 @@ Deno.serve(async (req) => {
     }
     if (!toolCall) throw new Error(`AI did not return structured content after ${MAX_ATTEMPTS} attempts: ${lastErr}`);
     const pack = JSON.parse(toolCall.function.arguments);
-    // Gate obrigatório: título normalizado e ≤80 antes de compor imagens ou persistir cache.
-    pack.blog_title = await ensureTitleWithinLimit(pack.blog_title, `${modePrefix} [title-gate/main]`);
 
     // Sanitização: remove emojis e respeita limites de caracteres dos slides
     const stripEmojis = (s: string): string =>

@@ -29,7 +29,7 @@ export default {
       "y": 295,
       "width": 640,
       "height": 390,
-      "maxChars": 80,
+      "maxChars": 75,
       "textStyle": {
         "fontFamily": "Montserrat",
         "fontWeight": "700",
