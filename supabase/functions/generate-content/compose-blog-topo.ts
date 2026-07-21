@@ -440,7 +440,8 @@ export async function composeFromTemplate(opts: {
     switch (zone.source) {
       case "blog_mural.title":
       case "blog_mural.main_title":
-        text = clampChars(xt.main_title ?? opts.blogTitle, zone.maxChars, false);
+        // Sem truncamento: o gate em index.ts garante ≤80. Aqui apenas normalizamos.
+        text = normalizeTitle(xt.main_title ?? opts.blogTitle);
         break;
       case "blog_mural.subtitle":
         text = clampChars(opts.blogSubtitle ?? "", zone.maxChars, false);
