@@ -171,6 +171,8 @@ Deno.serve(async (req) => {
         carousel_prompts?: string[];
       } | undefined;
       if (!cache) throw new Error("composition_cache ausente — execute phase2 primeiro");
+      // Gate obrigatório: título normalizado e ≤80 antes de qualquer composição, mesmo vindo do cache.
+      cache.blog_title = await ensureTitleWithinLimit(cache.blog_title, `${modePrefix} [title-gate/cache]`);
       const folder = `${interaction.user_id}/${interactionId}`;
       const layoutStyle = cache.layoutStyle;
       const projectName = prefs?.project_name ?? "";
