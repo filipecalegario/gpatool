@@ -89,62 +89,21 @@ function Home() {
           .slice(0, 80) || "paper";
         return `${safeBase}.${ext || "pdf"}`;
       };
-      const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB, alinhado ao limite do edge function
       const paperPaths: string[] = [];
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
-        if (f.size > MAX_PDF_BYTES) {
-          throw new Error(
-            `O arquivo "${f.name}" tem ${(f.size / 1024 / 1024).toFixed(1)} MB. O limite é 15 MB por PDF.`,
-          );
-        }
         const safeName = `${i + 1}-${sanitize(f.name)}`;
         const path = `${user.id}/${interaction.id}/${safeName}`;
-
-        // Retry até 3 tentativas com backoff, para tolerar falhas transitórias de rede
-        // (Failed to fetch, conexão abortada, etc.)
-        let upErr: unknown = null;
-        for (let attempt = 1; attempt <= 3; attempt++) {
-          try {
-            const { error } = await supabase.storage.from("papers").upload(path, f, {
-              contentType: "application/pdf",
-              upsert: true,
-            });
-            if (error) {
-              upErr = error;
-            } else {
-              upErr = null;
-              break;
-            }
-          } catch (netErr) {
-            // TypeError: Failed to fetch cai aqui
-            upErr = netErr;
-          }
-          if (attempt < 3) {
-            await new Promise((r) => setTimeout(r, 800 * attempt));
-          }
-        }
-        if (upErr) {
-          const name = (upErr as { name?: string })?.name ?? "Error";
-          const msg = upErr instanceof Error ? upErr.message : String(upErr);
-          console.error("[upload papers] falhou após retries", {
-            attempt: 3,
-            path,
-            fileName: f.name,
-            fileSize: f.size,
-            errorName: name,
-            errorMessage: msg,
-          });
-          throw new Error(
-            `Falha ao enviar "${f.name}" após 3 tentativas (${name}: ${msg}). Verifique sua conexão e tente novamente.`,
-          );
-        }
+        const { error: upErr } = await supabase.storage.from("papers").upload(path, f, {
+          contentType: "application/pdf",
+          upsert: true,
+        });
+        if (upErr) throw upErr;
         paperPaths.push(path);
       }
 
       navigate({ to: "/processing", search: { id: interaction.id, paths: paperPaths.join("|") } });
     } catch (err) {
-      console.error("[home submit] erro", err);
       toast.error(err instanceof Error ? err.message : "Erro ao iniciar geração");
       setSubmitting(false);
     }
