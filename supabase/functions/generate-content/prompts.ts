@@ -228,3 +228,28 @@ export const contentPackTool = {
     },
   },
 };
+
+// ---------- TOOL para retry pontual do blog_title (sem reprocessar PDFs) ----------
+export const blogTitleOnlyTool = {
+  type: "function",
+  function: {
+    name: "shorten_blog_title",
+    description:
+      "Reformula o blog_title para caber em no máximo 80 caracteres, mantendo o sentido central e sempre como uma unidade semântica completa (nunca frase cortada).",
+    parameters: {
+      type: "object",
+      properties: {
+        blog_title: {
+          type: "string",
+          description:
+            "Novo título com no máximo 80 caracteres, unidade semântica completa, sem reticências e sem cortar palavras.",
+        },
+      },
+      required: ["blog_title"],
+    },
+  },
+};
+
+export const SHORTEN_TITLE_USER_MESSAGE = (current: string) =>
+  `O título gerado ficou acima de 80 caracteres: "${current}". Reformule este mesmo título para no máximo 80 caracteres (contando espaços), preservando o sentido central e mantendo uma unidade semântica completa (nunca frase cortada). Responda OBRIGATORIAMENTE chamando a função shorten_blog_title.`;
+
