@@ -3,7 +3,17 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, FileText, Image as ImageIcon, Download, Loader2 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { CheckCircle2, FileText, Image as ImageIcon, Download, Loader2, Info } from "lucide-react";
+import { TextsTipsContent, ImagesTipsContent } from "@/lib/tips-content";
+
+const HIDDEN_FILES = new Set(["dicas.txt"]);
 
 type LinkItem = { name: string; url: string };
 
