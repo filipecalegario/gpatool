@@ -532,6 +532,8 @@ Deno.serve(async (req) => {
     }
     if (!toolCall) throw new Error(`AI did not return structured content after ${MAX_ATTEMPTS} attempts: ${lastErr}`);
     const pack = JSON.parse(toolCall.function.arguments);
+    // Gate obrigatório: título normalizado e ≤80 antes de compor imagens ou persistir cache.
+    pack.blog_title = await ensureTitleWithinLimit(pack.blog_title, `${modePrefix} [title-gate/main]`);
 
     // Sanitização: remove emojis e respeita limites de caracteres dos slides
     const stripEmojis = (s: string): string =>
