@@ -3,7 +3,17 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, FileText, Image as ImageIcon, Download, Loader2 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { CheckCircle2, FileText, Image as ImageIcon, Download, Loader2, Info } from "lucide-react";
+import { TextsTipsContent, ImagesTipsContent } from "@/lib/tips-content";
+
+const HIDDEN_FILES = new Set(["dicas.txt"]);
 
 type LinkItem = { name: string; url: string };
 
@@ -37,8 +47,9 @@ function Success() {
         if (raw) {
           const parsed = JSON.parse(raw) as LinkItem[];
           if (Array.isArray(parsed) && parsed.length > 0) {
+            const filtered = parsed.filter((l) => !HIDDEN_FILES.has(l.name));
             if (!cancelled) {
-              setLinks(parsed);
+              setLinks(filtered);
               setLoading(false);
             }
             return;
@@ -53,7 +64,8 @@ function Success() {
           .select("filename, storage_path")
           .eq("interaction_id", id);
         if (lErr) throw lErr;
-        if (!filesList || filesList.length === 0) {
+        const visibleFiles = (filesList ?? []).filter((f) => !HIDDEN_FILES.has(f.filename));
+        if (visibleFiles.length === 0) {
           if (!cancelled) {
             setError("Nenhum arquivo encontrado para esta geração ainda. Aguarde alguns segundos e atualize.");
             setLoading(false);
@@ -61,7 +73,7 @@ function Success() {
           return;
         }
         const out: LinkItem[] = [];
-        for (const f of filesList) {
+        for (const f of visibleFiles) {
           const { data: signed } = await supabase.storage
             .from("generated-content")
             .createSignedUrl(f.storage_path, 60 * 60 * 24 * 7);
@@ -94,7 +106,7 @@ function Success() {
           </div>
           <h2 className="text-2xl font-semibold">Conteúdo gerado!</h2>
           <p className="mt-2 text-muted-foreground">
-            Baixe os arquivos abaixo. Os links são válidos por 7 dias.
+            Baixe e revise os arquivos abaixo. O download estará disponível por 7 dias. Consulte as dicas de uso para saber como utilizar melhor os conteúdos gerados.
           </p>
         </div>
 
@@ -114,9 +126,26 @@ function Success() {
           <div className="mt-6 space-y-6">
             {docs.length > 0 && (
               <section>
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  <FileText className="h-4 w-4" /> Documentos
-                </h3>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    <FileText className="h-4 w-4" /> Documentos
+                  </h3>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground hover:text-primary">
+                        <Info className="h-3.5 w-3.5" /> Dicas de uso dos textos
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <FileText className="h-5 w-5 text-primary" /> Dicas de uso dos textos
+                        </DialogTitle>
+                      </DialogHeader>
+                      <TextsTipsContent />
+                    </DialogContent>
+                  </Dialog>
+                </div>
                 <ul className="divide-y rounded-lg border">
                   {docs.map((l) => (
                     <li key={l.url} className="flex items-center justify-between gap-3 p-3">
@@ -134,9 +163,26 @@ function Success() {
 
             {images.length > 0 && (
               <section>
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  <ImageIcon className="h-4 w-4" /> Imagens
-                </h3>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    <ImageIcon className="h-4 w-4" /> Imagens
+                  </h3>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground hover:text-primary">
+                        <Info className="h-3.5 w-3.5" /> Dicas de uso das imagens
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <ImageIcon className="h-5 w-5 text-primary" /> Dicas de uso das imagens
+                        </DialogTitle>
+                      </DialogHeader>
+                      <ImagesTipsContent />
+                    </DialogContent>
+                  </Dialog>
+                </div>
                 <ul className="divide-y rounded-lg border">
                   {images.map((l) => (
                     <li key={l.url} className="flex items-center justify-between gap-3 p-3">
