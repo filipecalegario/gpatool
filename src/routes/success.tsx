@@ -126,9 +126,26 @@ function Success() {
           <div className="mt-6 space-y-6">
             {docs.length > 0 && (
               <section>
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  <FileText className="h-4 w-4" /> Documentos
-                </h3>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    <FileText className="h-4 w-4" /> Documentos
+                  </h3>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground hover:text-primary">
+                        <Info className="h-3.5 w-3.5" /> Dicas de uso dos textos
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <FileText className="h-5 w-5 text-primary" /> Dicas de uso dos textos
+                        </DialogTitle>
+                      </DialogHeader>
+                      <TextsTipsContent />
+                    </DialogContent>
+                  </Dialog>
+                </div>
                 <ul className="divide-y rounded-lg border">
                   {docs.map((l) => (
                     <li key={l.url} className="flex items-center justify-between gap-3 p-3">
