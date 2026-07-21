@@ -143,7 +143,7 @@ export const contentPackTool = {
         blog_title: {
           type: "string",
           description:
-            "Título para blog (até 75 caracteres). Deve ser baseado principalmente no artigo principal da geração. Deve resumir com clareza o foco central do texto, ser direto, informativo e atrativo.",
+            "Título para blog. LIMITE ABSOLUTO: no máximo 80 caracteres (contando espaços). OBRIGATÓRIO: deve ser uma unidade semântica completa — nunca uma frase cortada no meio. Baseado principalmente no artigo principal da geração. Direto, informativo e atrativo. Se ultrapassar 80 caracteres, reformule de forma mais curta em vez de encurtar cortando.",
         },
         blog_subtitle: {
           type: "string",
