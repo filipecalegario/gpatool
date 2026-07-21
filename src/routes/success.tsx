@@ -47,8 +47,9 @@ function Success() {
         if (raw) {
           const parsed = JSON.parse(raw) as LinkItem[];
           if (Array.isArray(parsed) && parsed.length > 0) {
+            const filtered = parsed.filter((l) => !HIDDEN_FILES.has(l.name));
             if (!cancelled) {
-              setLinks(parsed);
+              setLinks(filtered);
               setLoading(false);
             }
             return;
@@ -63,7 +64,8 @@ function Success() {
           .select("filename, storage_path")
           .eq("interaction_id", id);
         if (lErr) throw lErr;
-        if (!filesList || filesList.length === 0) {
+        const visibleFiles = (filesList ?? []).filter((f) => !HIDDEN_FILES.has(f.filename));
+        if (visibleFiles.length === 0) {
           if (!cancelled) {
             setError("Nenhum arquivo encontrado para esta geração ainda. Aguarde alguns segundos e atualize.");
             setLoading(false);
