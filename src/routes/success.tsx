@@ -41,7 +41,7 @@ function Success() {
       try {
         const raw = sessionStorage.getItem(`gpa-links-${id}`);
         if (raw) {
-          const parsed = JSON.parse(raw) as LinkItem[];
+          const parsed = (JSON.parse(raw) as LinkItem[]).filter((l) => !isHiddenFile(l.name));
           if (Array.isArray(parsed) && parsed.length > 0) {
             if (!cancelled) {
               setLinks(parsed);
