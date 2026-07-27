@@ -90,8 +90,9 @@ function Success() {
     return () => { cancelled = true; };
   }, [id]);
 
-  const docs = links.filter((l) => !isImage(l.name));
-  const images = links.filter((l) => isImage(l.name));
+  const visible = links.filter((l) => !isHiddenFile(l.name));
+  const docs = visible.filter((l) => !isImage(l.name));
+  const images = visible.filter((l) => isImage(l.name));
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-secondary/30 to-accent/20 p-4">
