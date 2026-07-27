@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, FileText, Image as ImageIcon, Download, Loader2 } from "lucide-react";
+import { TextTipsDialog, ImageTipsDialog } from "@/components/usage-tips";
 
 type LinkItem = { name: string; url: string };
 
