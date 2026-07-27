@@ -68,6 +68,8 @@ function Success() {
         }
         const out: LinkItem[] = [];
         for (const f of filesList) {
+          // filtra dicas.txt antes de gerar qualquer URL de download
+          if (isHiddenFile(f.filename) || isHiddenFile(f.storage_path)) continue;
           const { data: signed } = await supabase.storage
             .from("generated-content")
             .createSignedUrl(f.storage_path, 60 * 60 * 24 * 7);
