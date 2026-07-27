@@ -103,9 +103,10 @@ function Success() {
           </div>
           <h2 className="text-2xl font-semibold">Conteúdo gerado!</h2>
           <p className="mt-2 text-muted-foreground">
-            Baixe os arquivos abaixo. Os links são válidos por 7 dias.
+            Baixe e revise os arquivos abaixo. O download estará disponível por 7 dias. Consulte as dicas de uso para saber como utilizar melhor os conteúdos gerados.
           </p>
         </div>
+
 
         {loading ? (
           <div className="mt-6 flex items-center justify-center gap-2 rounded-lg bg-secondary/50 p-6 text-sm text-muted-foreground">
