@@ -116,7 +116,7 @@ function Success() {
           <div className="mt-6 rounded-lg bg-secondary/50 p-4 text-center text-sm text-muted-foreground">
             {error}
           </div>
-        ) : links.length === 0 ? (
+        ) : visible.length === 0 ? (
           <div className="mt-6 rounded-lg bg-secondary/50 p-4 text-center text-sm text-muted-foreground">
             Não encontramos arquivos para esta geração. Acesse o histórico para tentar novamente.
           </div>
@@ -124,9 +124,13 @@ function Success() {
           <div className="mt-6 space-y-6">
             {docs.length > 0 && (
               <section>
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  <FileText className="h-4 w-4" /> Documentos
-                </h3>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    <FileText className="h-4 w-4" /> Documentos
+                  </h3>
+                  <TextTipsDialog />
+                </div>
+
                 <ul className="divide-y rounded-lg border">
                   {docs.map((l) => (
                     <li key={l.url} className="flex items-center justify-between gap-3 p-3">
