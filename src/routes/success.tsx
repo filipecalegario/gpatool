@@ -18,6 +18,12 @@ function isImage(name: string) {
   return /\.(png|jpe?g|webp|gif)$/i.test(name);
 }
 
+// Arquivo interno de dicas: nunca exibido nem disponibilizado ao usuário
+function isHiddenFile(name: string) {
+  return /(^|\/)dicas\.txt$/i.test(name.trim());
+}
+
+
 function Success() {
   const { id } = Route.useSearch();
   const [links, setLinks] = useState<LinkItem[]>([]);
