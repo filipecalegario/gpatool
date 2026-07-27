@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, FileText, Image as ImageIcon, Download, Loader2 } from "lucide-react";
+import { TextTipsDialog, ImageTipsDialog } from "@/components/usage-tips";
 
 type LinkItem = { name: string; url: string };
 
@@ -17,6 +18,12 @@ export const Route = createFileRoute("/success")({
 function isImage(name: string) {
   return /\.(png|jpe?g|webp|gif)$/i.test(name);
 }
+
+// Arquivo interno de dicas: nunca exibido nem disponibilizado ao usuário
+function isHiddenFile(name: string) {
+  return /(^|\/)dicas\.txt$/i.test(name.trim());
+}
+
 
 function Success() {
   const { id } = Route.useSearch();
@@ -35,7 +42,7 @@ function Success() {
       try {
         const raw = sessionStorage.getItem(`gpa-links-${id}`);
         if (raw) {
-          const parsed = JSON.parse(raw) as LinkItem[];
+          const parsed = (JSON.parse(raw) as LinkItem[]).filter((l) => !isHiddenFile(l.name));
           if (Array.isArray(parsed) && parsed.length > 0) {
             if (!cancelled) {
               setLinks(parsed);
@@ -62,6 +69,8 @@ function Success() {
         }
         const out: LinkItem[] = [];
         for (const f of filesList) {
+          // filtra dicas.txt antes de gerar qualquer URL de download
+          if (isHiddenFile(f.filename) || isHiddenFile(f.storage_path)) continue;
           const { data: signed } = await supabase.storage
             .from("generated-content")
             .createSignedUrl(f.storage_path, 60 * 60 * 24 * 7);
@@ -82,8 +91,9 @@ function Success() {
     return () => { cancelled = true; };
   }, [id]);
 
-  const docs = links.filter((l) => !isImage(l.name));
-  const images = links.filter((l) => isImage(l.name));
+  const visible = links.filter((l) => !isHiddenFile(l.name));
+  const docs = visible.filter((l) => !isImage(l.name));
+  const images = visible.filter((l) => isImage(l.name));
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-secondary/30 to-accent/20 p-4">
@@ -94,9 +104,10 @@ function Success() {
           </div>
           <h2 className="text-2xl font-semibold">Conteúdo gerado!</h2>
           <p className="mt-2 text-muted-foreground">
-            Baixe os arquivos abaixo. Os links são válidos por 7 dias.
+            Baixe e revise os arquivos abaixo. O download estará disponível por 7 dias. Consulte as dicas de uso para saber como utilizar melhor os conteúdos gerados.
           </p>
         </div>
+
 
         {loading ? (
           <div className="mt-6 flex items-center justify-center gap-2 rounded-lg bg-secondary/50 p-6 text-sm text-muted-foreground">
@@ -106,7 +117,7 @@ function Success() {
           <div className="mt-6 rounded-lg bg-secondary/50 p-4 text-center text-sm text-muted-foreground">
             {error}
           </div>
-        ) : links.length === 0 ? (
+        ) : visible.length === 0 ? (
           <div className="mt-6 rounded-lg bg-secondary/50 p-4 text-center text-sm text-muted-foreground">
             Não encontramos arquivos para esta geração. Acesse o histórico para tentar novamente.
           </div>
@@ -114,9 +125,13 @@ function Success() {
           <div className="mt-6 space-y-6">
             {docs.length > 0 && (
               <section>
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  <FileText className="h-4 w-4" /> Documentos
-                </h3>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    <FileText className="h-4 w-4" /> Documentos
+                  </h3>
+                  <TextTipsDialog />
+                </div>
+
                 <ul className="divide-y rounded-lg border">
                   {docs.map((l) => (
                     <li key={l.url} className="flex items-center justify-between gap-3 p-3">
@@ -134,9 +149,12 @@ function Success() {
 
             {images.length > 0 && (
               <section>
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  <ImageIcon className="h-4 w-4" /> Imagens
-                </h3>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    <ImageIcon className="h-4 w-4" /> Imagens
+                  </h3>
+                  <ImageTipsDialog />
+                </div>
                 <ul className="divide-y rounded-lg border">
                   {images.map((l) => (
                     <li key={l.url} className="flex items-center justify-between gap-3 p-3">
