@@ -149,9 +149,12 @@ function Success() {
 
             {images.length > 0 && (
               <section>
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  <ImageIcon className="h-4 w-4" /> Imagens
-                </h3>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    <ImageIcon className="h-4 w-4" /> Imagens
+                  </h3>
+                  <ImageTipsDialog />
+                </div>
                 <ul className="divide-y rounded-lg border">
                   {images.map((l) => (
                     <li key={l.url} className="flex items-center justify-between gap-3 p-3">
