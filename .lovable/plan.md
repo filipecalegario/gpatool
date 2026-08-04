@@ -1,7 +1,76 @@
-Identifiquei o problema: o arquivo PNG correto já está no repositório e é idêntico ao anexo, mas o arquivo `.png.ts` embutido que o pipeline de geração usa ainda contém uma versão antiga em base64. Por isso a geração continua usando o layout anterior.
+# Substituir ilustração dos carrosséis na tela /success
 
-Plano de correção:
-1. Regenerar `supabase/functions/generate-content/templates/style1_02-carrossel-4-4x5.png.ts` a partir do PNG atual `style1_02-carrossel-4-4x5.png`.
-2. Conferir novamente que o conteúdo decodificado do `.png.ts` bate exatamente com o PNG anexado.
-3. Republicar a função `generate-content`, porque a geração roda a partir do bundle publicado, não apenas do arquivo local.
-4. Não alterar JSON, coordenadas, cores, dimensões, lógica de composição ou outras imagens.
+Permitir que o usuário gere uma ilustração alternativa (com instrução própria) para cada um dos 4 carrosséis e, após comparar e confirmar, recompor **somente** aquela imagem final — mantendo textos, template, posições, cores e dimensões.
+
+## 1. Como funciona hoje (verificado no código)
+
+Pipeline em `supabase/functions/generate-content/index.ts`, em fases (`phase2` → `phase2a` → `phase2c` → `phase2b`):
+
+- Cada carrossel recebe uma ilustração própria gerada pelo modelo de imagem (`google/gemini-2.5-flash-image`) a partir de `carousel_image_prompts[0..3]`, passando por `buildImagePrompt(prompt, imageStyle)`.
+- A composição final é feita por `composeFromTemplate({ layoutKey, illustration, texts, brandLogo... })` em `compose-blog-topo.ts`, usando os layouts fixos (`style1_carousel1..4` / `style2_...`).
+- O resultado é gravado em `generated-content/{user_id}/{interaction_id}/02-carrossel-N-4x5.png` e registrado em `interaction_files`.
+- `interactions.metadata.composition_cache` guarda: `layoutStyle`, `blog_title`, `blog_subtitle`, `slide2`, `s3p1`, `s3p2`, `slide4Sources`, `carousel_prompts[]`, `illustration_path`.
+
+Dois pontos críticos:
+
+1. **As ilustrações cruas dos carrosséis não são salvas.** Só existe `_illu.png` (ilustração do blog, usada como fallback e no Stories), e ela é **apagada** no fim de `phase2b`. Ou seja, hoje não há como mostrar "a ilustração atual" nem recompor sem regenerar.
+2. Todo o resto necessário (textos, estilo, layout) **já está persistido** em `composition_cache`, então a recomposição isolada é viável sem tocar no pipeline de texto.
+
+Front-end: `src/routes/success.tsx` lista arquivos via `interaction_files` + signed URLs, com cache em `sessionStorage`. **Não existe hoje um botão "Baixar tudo"** nessa tela.
+
+## 2. O que será alterado
+
+**Backend (nova edge function `replace-illustration`)** — nenhuma alteração no fluxo de geração existente, exceto persistir ilustrações:
+
+- `POST { interactionId, target: "carousel1|2|3|4", instruction }` → gera ilustração alternativa, salva em `_alt/{target}-{timestamp}.png`, devolve signed URL. Não toca na imagem final.
+- `POST { interactionId, target, confirmAltPath }` → baixa a alternativa, recompõe **apenas** aquele `02-carrossel-N-4x5.png` com `composeFromTemplate` usando exatamente os mesmos `layoutKey`/`texts`/`brandLogo` do cache, faz upsert no mesmo `storage_path`, promove a alternativa a ilustração corrente e devolve nova signed URL.
+- Autorização: verifica que `interaction.user_id` é o chamador (token do usuário), nunca aceita caminho arbitrário de storage.
+
+**Pipeline (`index.ts`) — mudança mínima e aditiva:**
+
+- Salvar cada ilustração de carrossel em `_illu_carousel{N}.png` e registrar os caminhos em `composition_cache.carousel_illustration_paths`.
+- Parar de apagar `_illu.png` no fim da `phase2b` (ele passa a ser a ilustração corrente do carrossel 1 quando não houver própria).
+- Nenhuma mudança em prompts de texto, layouts, templates ou ordem de fases.
+
+**Front-end (`src/routes/success.tsx` + novos componentes):**
+
+- `ReplaceIllustrationButton` (ícone `RefreshCw`, tooltip "Substituir ilustração") ao lado do Baixar, exibido só para os 4 nomes de carrossel.
+- `InstructionDialog`: título com o nome da imagem, texto de orientação pedido, textarea, botão "Gerar alternativa" com spinner e botão desabilitado durante a chamada, X para fechar.
+- `CompareDialog`: ilustração atual x alternativa, rótulos "Atual"/"Alternativa", botões "Substituir ilustração" e "Gerar novamente" (volta ao dialog de instrução preservando o texto), X para fechar (descarta).
+- Ao confirmar: atualiza o item na lista com a nova signed URL + cache-buster, regrava `sessionStorage`, fecha o modal.
+
+## 3. Detalhes técnicos
+
+- **Identificação da ilustração por imagem:** chave `carousel1..4` → índice em `carousel_prompts` e `layoutKey` correspondente ao `layoutStyle` do cache. Mapa único compartilhado no backend.
+- **Preservação do estilo:** o prompt enviado ao NanoBanana continua passando por `buildImagePrompt(basePrompt, IMAGE_STYLES[prefs.communication_style])`; a instrução do usuário entra como um bloco adicional ("ajuste solicitado"), sem substituir a descrição base nem o prefixo de estilo.
+- **Armazenamento temporário:** alternativas em `{user_id}/{interaction_id}/_alt/`, nunca registradas em `interaction_files` (não aparecem na lista nem no download). Limpeza best-effort na confirmação e ao gerar nova alternativa.
+- **Recomposição:** reusa `composeFromTemplate` com os mesmos parâmetros — nenhuma coordenada, fonte ou cor é recalculada. Carrossel 4 recarrega a marca (logo do usuário ou placeholder) exatamente como em `phase2b`.
+- **Downloads:** o `storage_path` não muda, então o download individual e qualquer "Baixar tudo" (existente ou futuro) pegam a versão nova automaticamente; basta gerar signed URL nova após a troca.
+- **Estados de UI:** ocioso, gerando (spinner + botão travado), erro com mensagem e opção de tentar de novo, comparando, aplicando, sucesso (toast), cancelado (descarta).
+
+## 4. Riscos e mitigação
+
+- **Interações antigas** não têm ilustrações persistidas: a comparação mostra a imagem final atual como referência e a nova ilustração crua; a recomposição continua funcionando porque `composition_cache` existe. Se o cache estiver ausente, o botão fica desabilitado com aviso.
+- **Limite de CPU/memória da edge function:** uma única composição por invocação, igual às fases atuais.
+- **Regressão no pipeline:** as mudanças em `index.ts` são só gravação extra + remoção de um `remove()`; nada no caminho de texto/composição muda.
+- **Concorrência:** um pedido por imagem por vez, garantido no front pelo estado de carregamento.
+
+## 5. Sequência de implementação
+
+1. Persistir ilustrações de carrossel e não apagar `_illu.png` (verificar por uma geração completa que nada mais mudou).
+2. Criar `replace-illustration` com a ação "gerar alternativa" e testá-la isoladamente.
+3. Adicionar a ação "confirmar" (recomposição + upsert) e comparar o PNG resultante com o original para confirmar layout idêntico.
+4. UI: botão + modal de instrução.
+5. UI: modal de comparação, confirmação, "gerar novamente" e atualização da prévia/downloads.
+6. Tratamento de erros, estados de carga e teste de ponta a ponta nos 4 carrosséis.
+
+## 6. Já viável x depende de mudanças
+
+- **Já viável com a estrutura atual:** toda a UI, a recomposição (o cache de textos e layout já existe), a geração de alternativa e o armazenamento temporário no bucket existente.
+- **Depende de alteração:** persistir as ilustrações cruas por carrossel (`index.ts` + `composition_cache`) e a nova edge function. **Não é necessária** nenhuma migração de banco nem novo bucket.
+
+## 7. Dúvidas a confirmar
+
+1. A tela /success hoje não tem botão "Baixar tudo" — devo criá-lo neste mesmo trabalho ou o requisito se refere a algo fora dessa tela?
+2. Para interações já geradas (sem ilustração salva), aceita que a coluna "atual" mostre a imagem final composta em vez da ilustração crua?
+3. Quer limite de tentativas de geração alternativa por imagem (custo de API), ou ilimitado?
