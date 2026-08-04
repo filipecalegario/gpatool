@@ -43,7 +43,14 @@ Front-end: `src/routes/success.tsx` lista arquivos via `interaction_files` + sig
 
 - **Identificação da ilustração por imagem:** chave `carousel1..4` → índice em `carousel_prompts` e `layoutKey` correspondente ao `layoutStyle` do cache. Mapa único compartilhado no backend.
 - **Preservação do estilo:** o prompt enviado ao NanoBanana continua passando por `buildImagePrompt(basePrompt, IMAGE_STYLES[prefs.communication_style])`; a instrução do usuário entra como um bloco adicional ("ajuste solicitado"), sem substituir a descrição base nem o prefixo de estilo.
-- **Armazenamento temporário:** alternativas em `{user_id}/{interaction_id}/_alt/`, nunca registradas em `interaction_files` (não aparecem na lista nem no download). Limpeza best-effort na confirmação e ao gerar nova alternativa.
+- **Armazenamento temporário e higiene de storage (regra fixa):**
+  - Um único arquivo de ilustração corrente por carrossel: `_illu_carousel{N}.png`. Nunca se acumulam versões — a confirmação **sobrescreve** esse arquivo (upsert no mesmo caminho).
+  - Uma única alternativa viva por carrossel: `_alt/carousel{N}.png`, caminho fixo. Gerar nova alternativa **sobrescreve** a anterior, então uma tentativa recusada nunca sobra.
+  - Na confirmação: a alternativa vira a ilustração corrente e o arquivo em `_alt/` é removido em seguida.
+  - Ao fechar qualquer um dos modais sem confirmar, a UI dispara uma ação `discard` que apaga `_alt/carousel{N}.png` (best-effort, não bloqueia o fechamento).
+  - Limpeza automática de órfãs (queda de conexão, aba fechada, erro): a cada nova chamada da função para uma interação, ela lista `_alt/` daquela pasta e remove tudo que não seja a alternativa em uso ou que tenha mais de 1 hora. Assim nenhuma alternativa abandonada persiste.
+  - Alternativas nunca entram em `interaction_files`, portanto não aparecem na lista nem em downloads.
+
 - **Recomposição:** reusa `composeFromTemplate` com os mesmos parâmetros — nenhuma coordenada, fonte ou cor é recalculada. Carrossel 4 recarrega a marca (logo do usuário ou placeholder) exatamente como em `phase2b`.
 - **Downloads:** o `storage_path` não muda, então o download individual e qualquer "Baixar tudo" (existente ou futuro) pegam a versão nova automaticamente; basta gerar signed URL nova após a troca.
 - **Estados de UI:** ocioso, gerando (spinner + botão travado), erro com mensagem e opção de tentar de novo, comparando, aplicando, sucesso (toast), cancelado (descarta).
