@@ -22,8 +22,10 @@ Front-end: `src/routes/success.tsx` lista arquivos via `interaction_files` + sig
 
 **Backend (nova edge function `replace-illustration`)** — nenhuma alteração no fluxo de geração existente, exceto persistir ilustrações:
 
-- `POST { interactionId, target: "carousel1|2|3|4", instruction }` → gera ilustração alternativa, salva em `_alt/{target}-{timestamp}.png`, devolve signed URL. Não toca na imagem final.
-- `POST { interactionId, target, confirmAltPath }` → baixa a alternativa, recompõe **apenas** aquele `02-carrossel-N-4x5.png` com `composeFromTemplate` usando exatamente os mesmos `layoutKey`/`texts`/`brandLogo` do cache, faz upsert no mesmo `storage_path`, promove a alternativa a ilustração corrente e devolve nova signed URL.
+- `POST { interactionId, target: "carousel1|2|3|4", instruction }` → gera ilustração alternativa, grava em caminho fixo `_alt/carousel{N}.png` (sobrescrevendo qualquer tentativa anterior) e devolve signed URL. Não toca na imagem final.
+- `POST { interactionId, target, action: "confirm" }` → baixa a alternativa, recompõe **apenas** aquele `02-carrossel-N-4x5.png` com `composeFromTemplate` usando exatamente os mesmos `layoutKey`/`texts`/`brandLogo` do cache, faz upsert no mesmo `storage_path`, sobrescreve a ilustração corrente, apaga a alternativa e devolve nova signed URL.
+- `POST { interactionId, target, action: "discard" }` → apaga a alternativa temporária.
+
 - Autorização: verifica que `interaction.user_id` é o chamador (token do usuário), nunca aceita caminho arbitrário de storage.
 
 **Pipeline (`index.ts`) — mudança mínima e aditiva:**
