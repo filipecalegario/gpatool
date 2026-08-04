@@ -30,8 +30,9 @@ Front-end: `src/routes/success.tsx` lista arquivos via `interaction_files` + sig
 
 **Pipeline (`index.ts`) — mudança mínima e aditiva:**
 
-- Salvar cada ilustração de carrossel em `_illu_carousel{N}.png` e registrar os caminhos em `composition_cache.carousel_illustration_paths`.
+- Salvar cada ilustração de carrossel em `_illu_carousel{N}.png` (um arquivo por carrossel, sempre sobrescrito) e registrar os caminhos em `composition_cache.carousel_illustration_paths`. Custo de storage: 4 PNGs por interação, sem crescimento com o uso.
 - Parar de apagar `_illu.png` no fim da `phase2b` (ele passa a ser a ilustração corrente do carrossel 1 quando não houver própria).
+
 - Nenhuma mudança em prompts de texto, layouts, templates ou ordem de fases.
 
 **Front-end (`src/routes/success.tsx` + novos componentes):**
