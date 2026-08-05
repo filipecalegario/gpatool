@@ -40,7 +40,7 @@ Duas etapas independentes:
 - `POST { ..., action: "confirm" }` → recompõe **apenas** aquele `02-carrossel-N-4x5.png` com `composeFromTemplate` usando os mesmos `layoutKey`/textos/marca do cache, faz upsert no **mesmo `storage_path`**, sobrescreve `_illu_carousel{N}.png`, apaga a alternativa e devolve nova signed URL.
 - `POST { ..., action: "discard" }` → apaga a alternativa.
 - Autorização: confere que `interaction.user_id` é o chamador; nunca aceita caminho arbitrário de storage.
-- Prompt da alternativa: `buildImagePrompt(carousel_prompts[N-1], IMAGE_STYLES[estiloGráficoDaInteração])`, com o estilo lido de `metadata.preferences` (fallback: preferências atuais). A instrução do usuário entra como bloco adicional ("ajuste solicitado"), sem substituir a base nem o prefixo de estilo.
+- Prompt da alternativa: `buildImagePrompt(carousel_prompts[N-1], IMAGE_STYLES[estiloGráficoDaInteração])`, com o estilo lido **exclusivamente** de `metadata.preferences` daquela interação — nunca das preferências atuais do usuário, que podem ter mudado após a geração original. A instrução do usuário entra como bloco adicional ("ajuste solicitado"), sem substituir a base nem o prefixo de estilo. Se o estilo não estiver no metadata (interação antiga), a substituição fica indisponível para aquela interação.
 
 **Higiene de storage (regra fixa):**
 
