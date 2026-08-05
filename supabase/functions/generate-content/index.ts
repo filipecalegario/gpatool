@@ -314,19 +314,26 @@ Deno.serve(async (req) => {
         return _fallbackIllu;
       }
       async function illustrationFor(promptIndex: number, prefix: string): Promise<Uint8Array> {
+        let bytes: Uint8Array | null = null;
         const prompt = cache!.carousel_prompts?.[promptIndex];
         if (prompt) {
           try {
             const tImg = Date.now();
-            const bytes = await generateImage(buildImagePrompt(prompt, imageStyle));
+            bytes = await generateImage(buildImagePrompt(prompt, imageStyle));
             logStep(prefix, "ilustração própria gerada", tImg, ` bytes=${bytes.length}`);
-            return bytes;
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
             logStep(prefix, `ilustração própria FALHOU, usando a do blog (${msg})`);
           }
         }
-        return await loadFallbackIllu();
+        if (!bytes) bytes = await loadFallbackIllu();
+        // Persiste a ilustração CRUA deste carrossel (base para substituição futura)
+        try {
+          await uploadPng(`${folder}/_illu_carousel${promptIndex + 1}.png`, bytes, `${prefix} [persist-illu]`);
+        } catch (e) {
+          console.error(`${prefix} falha ao persistir ilustração crua:`, e instanceof Error ? e.message : String(e));
+        }
+        return bytes;
       }
 
       async function uploadPng(path: string, bytes: Uint8Array, prefix: string) {
