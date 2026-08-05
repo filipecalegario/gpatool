@@ -78,6 +78,7 @@ function Processing() {
 
         try {
           sessionStorage.setItem(`gpa-links-${id}`, JSON.stringify(r3.data?.links ?? []));
+          sessionStorage.setItem(`gpa-fresh-${id}`, "1");
         } catch { /* ignore quota */ }
         navigate({ to: "/success", search: { id } });
       } catch (err) {

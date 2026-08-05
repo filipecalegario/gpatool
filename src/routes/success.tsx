@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, FileText, Image as ImageIcon, Download, Loader2 } from "lucide-react";
 import { TextTipsDialog, ImageTipsDialog } from "@/components/usage-tips";
+import { ReplaceIllustrationDialog } from "@/components/replace-illustration";
 
 type LinkItem = { name: string; url: string };
 
@@ -24,12 +25,28 @@ function isHiddenFile(name: string) {
   return /(^|\/)dicas\.txt$/i.test(name.trim());
 }
 
+// Slide do carrossel (1-4) a partir do nome do arquivo
+function carouselSlot(name: string): number | null {
+  const m = /^02-carrossel-([1-4])-4x5\.png$/i.exec(name.trim());
+  return m ? Number(m[1]) : null;
+}
 
 function Success() {
   const { id } = Route.useSearch();
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Esta tela é exclusiva da geração atual (marcador criado ao concluir o processamento)
+  const [isFresh, setIsFresh] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    try {
+      setIsFresh(!!id && sessionStorage.getItem(`gpa-fresh-${id}`) === "1");
+    } catch {
+      setIsFresh(false);
+    }
+  }, [id]);
+
 
   useEffect(() => {
     if (!id) {
@@ -95,6 +112,36 @@ function Success() {
   const docs = visible.filter((l) => !isImage(l.name));
   const images = visible.filter((l) => isImage(l.name));
 
+  const replaceLink = (name: string, url: string) => {
+    setLinks((prev) => {
+      const next = prev.map((l) => (l.name === name ? { name, url } : l));
+      try { sessionStorage.setItem(`gpa-links-${id}`, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
+
+  // Acesso exclusivo à geração atual
+  if (isFresh === false) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-secondary/30 to-accent/20 p-4">
+        <Card className="w-full max-w-lg p-8 text-center">
+          <h2 className="text-2xl font-semibold">Esta tela é da geração atual</h2>
+          <p className="mt-2 text-muted-foreground">
+            Para conteúdos anteriores, use o botão “Baixar tudo (.zip)” no histórico das Preferências.
+          </p>
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+            <Button asChild size="lg" className="flex-1">
+              <Link to="/preferences">Ir para o histórico</Link>
+            </Button>
+            <Button asChild variant="ghost" size="lg" className="flex-1">
+              <Link to="/home">Gerar novo conteúdo</Link>
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-secondary/30 to-accent/20 p-4">
       <Card className="w-full max-w-2xl p-8">
@@ -156,21 +203,35 @@ function Success() {
                   <ImageTipsDialog />
                 </div>
                 <ul className="divide-y rounded-lg border">
-                  {images.map((l) => (
-                    <li key={l.url} className="flex items-center justify-between gap-3 p-3">
-                      <span className="truncate text-sm">{l.name}</span>
-                      <Button asChild size="sm" variant="outline">
-                        <a href={l.url} download={l.name} target="_blank" rel="noreferrer">
-                          <Download className="mr-1 h-4 w-4" /> Baixar
-                        </a>
-                      </Button>
-                    </li>
-                  ))}
+                  {images.map((l) => {
+                    const slot = carouselSlot(l.name);
+                    return (
+                      <li key={l.name} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                        <span className="truncate text-sm">{l.name}</span>
+                        <div className="flex items-center gap-1">
+                          {slot && id ? (
+                            <ReplaceIllustrationDialog
+                              interactionId={id}
+                              slot={slot}
+                              currentUrl={l.url}
+                              onReplaced={(url) => replaceLink(l.name, url)}
+                            />
+                          ) : null}
+                          <Button asChild size="sm" variant="outline">
+                            <a href={l.url} download={l.name} target="_blank" rel="noreferrer">
+                              <Download className="mr-1 h-4 w-4" /> Baixar
+                            </a>
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             )}
           </div>
         )}
+
 
         <div className="mt-8 flex flex-col gap-2 sm:flex-row">
           <Button asChild size="lg" className="flex-1">

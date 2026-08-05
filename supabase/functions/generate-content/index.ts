@@ -26,7 +26,10 @@ type ImageMode =
   | "phase2"
   | "phase2a"
   | "phase2b"
-  | "phase2c";
+  | "phase2c"
+  | "replace-alt"
+  | "replace-confirm"
+  | "replace-discard";
 
 function resolveImageMode(value: unknown): ImageMode {
   let raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
@@ -35,7 +38,10 @@ function resolveImageMode(value: unknown): ImageMode {
   if (raw === "fase2a") raw = "phase2a";
   if (raw === "fase2b") raw = "phase2b";
   if (raw === "fase2c") raw = "phase2c";
-  const valid: ImageMode[] = ["blog-only", "carousel1-only", "phase1", "phase2", "phase2a", "phase2b", "phase2c"];
+  const valid: ImageMode[] = [
+    "blog-only", "carousel1-only", "phase1", "phase2", "phase2a", "phase2b", "phase2c",
+    "replace-alt", "replace-confirm", "replace-discard",
+  ];
   return (valid as string[]).includes(raw as string) ? (raw as ImageMode) : "phase2";
 }
 
@@ -106,11 +112,160 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { interactionId, paperPaths, imageMode: requestedImageMode } = await req.json();
+    const {
+      interactionId,
+      paperPaths,
+      imageMode: requestedImageMode,
+      slide: requestedSlide,
+      instruction: requestedInstruction,
+    } = await req.json();
     const imageMode = resolveImageMode(requestedImageMode);
     const modePrefix = `[${imageMode}]`;
     logStep(modePrefix, "start");
     if (!interactionId) throw new Error("interactionId required");
+
+    // ============= SUBSTITUIÇÃO DE ILUSTRAÇÃO (carrosséis 1-4) =============
+    // replace-alt      -> gera alternativa (arquivo _alt/carousel{N}.png, sempre sobrescrito)
+    // replace-confirm  -> recompõe o slide final com a alternativa e a promove a ilustração corrente
+    // replace-discard  -> remove a alternativa órfã
+    if (imageMode === "replace-alt" || imageMode === "replace-confirm" || imageMode === "replace-discard") {
+      const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
+      const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+      const { data: userData } = await supabase.auth.getUser(token);
+      const authUser = userData?.user;
+      if (!authUser) {
+        return new Response(JSON.stringify({ error: "Não autorizado" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const slot = Number(requestedSlide);
+      if (![1, 2, 3, 4].includes(slot)) throw new Error("slide inválido (use 1 a 4)");
+
+      const { data: interaction, error: iErr } = await supabase
+        .from("interactions").select("*").eq("id", interactionId).single();
+      if (iErr) throw iErr;
+      if (interaction.user_id !== authUser.id) {
+        return new Response(JSON.stringify({ error: "Não autorizado" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const meta = (interaction.metadata ?? {}) as Record<string, unknown>;
+      const cache = meta.composition_cache as {
+        layoutStyle: "style1" | "style2";
+        blog_title: string;
+        blog_subtitle?: string;
+        slide2: string;
+        s3p1: string;
+        s3p2: string;
+        slide4Sources: string;
+        carousel_prompts?: string[];
+      } | undefined;
+      if (!cache) throw new Error("Esta geração não suporta substituição de ilustração.");
+
+      const metaPrefs = (meta.preferences ?? {}) as Record<string, string | undefined>;
+      const imageStyle = IMAGE_STYLES[metaPrefs.communication_style ?? "style1"];
+      const projectName = metaPrefs.project_name ?? "";
+      const layoutStyle = cache.layoutStyle === "style2" ? "style2" : "style1";
+
+      const folder = `${interaction.user_id}/${interactionId}`;
+      const illuPath = `${folder}/_illu_carousel${slot}.png`;
+      const altPath = `${folder}/_alt/carousel${slot}.png`;
+      const finalPath = `${folder}/02-carrossel-${slot}-4x5.png`;
+
+      const jsonOk = (body: Record<string, unknown>) =>
+        new Response(JSON.stringify({ ok: true, imageMode, ...body }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+
+      if (imageMode === "replace-discard") {
+        await supabase.storage.from("generated-content").remove([altPath]).catch(() => {});
+        return jsonOk({ discarded: true });
+      }
+
+      if (imageMode === "replace-alt") {
+        const { data: baseBlob } = await supabase.storage.from("generated-content").download(illuPath);
+        if (!baseBlob) {
+          throw new Error("Esta geração é anterior ao recurso de substituição de ilustração.");
+        }
+        const instruction = typeof requestedInstruction === "string" ? requestedInstruction.trim() : "";
+        if (!instruction) throw new Error("Descreva a mudança desejada na ilustração.");
+        const base = cache.carousel_prompts?.[slot - 1] ?? cache.blog_title;
+        const bytes = await generateImage(
+          buildImagePrompt(`${base}. Ajuste solicitado pelo usuário: ${instruction}`, imageStyle),
+        );
+        const { error: upErr } = await supabase.storage.from("generated-content")
+          .upload(altPath, new Blob([bytes], { type: "image/png" }), { upsert: true, contentType: "image/png" });
+        if (upErr) throw upErr;
+        const { data: altSigned } = await supabase.storage
+          .from("generated-content").createSignedUrl(altPath, 60 * 60);
+        const { data: curSigned } = await supabase.storage
+          .from("generated-content").createSignedUrl(finalPath, 60 * 60);
+        logStep(modePrefix, `alternativa gerada slide=${slot}`, undefined, ` bytes=${bytes.length}`);
+        return jsonOk({
+          alternativeUrl: altSigned?.signedUrl ?? null,
+          currentUrl: curSigned?.signedUrl ?? null,
+        });
+      }
+
+      // replace-confirm
+      const { data: altBlob } = await supabase.storage.from("generated-content").download(altPath);
+      if (!altBlob) throw new Error("Nenhuma alternativa pendente para confirmar.");
+      const altBytes = new Uint8Array(await altBlob.arrayBuffer());
+
+      let brandLogoBytes: Uint8Array | null = null;
+      if (slot === 4) {
+        const { data: prefsRow } = await supabase
+          .from("preferences").select("brand_logo_path").eq("user_id", interaction.user_id).maybeSingle();
+        const logoPath = (prefsRow as { brand_logo_path?: string } | null)?.brand_logo_path;
+        if (logoPath) {
+          const { data: logoBlob } = await supabase.storage.from("brand-logos").download(logoPath);
+          if (logoBlob) brandLogoBytes = new Uint8Array(await logoBlob.arrayBuffer());
+        }
+        if (!brandLogoBytes) {
+          const mod = await import("./templates/placeholder_brand_logo.png.ts");
+          const bin = atob(mod.placeholder_brand_logo_png);
+          const u = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          brandLogoBytes = u;
+        }
+      }
+
+      const composeArgs: Record<string, unknown> = {
+        layoutKey: `${layoutStyle}_carousel${slot}`,
+        illustration: altBytes,
+        blogTitle: cache.blog_title,
+        blogSubtitle: cache.blog_subtitle ?? "",
+        projectName,
+        date: new Date(),
+        logPrefix: `${modePrefix} [carrossel-${slot}]`,
+      };
+      if (slot === 2) composeArgs.texts = { slide2: cache.slide2 };
+      if (slot === 3) composeArgs.texts = { slide3_p1: cache.s3p1, slide3_p2: cache.s3p2 };
+      if (slot === 4) {
+        composeArgs.texts = { main_title: cache.blog_title, references_summary: cache.slide4Sources };
+        composeArgs.brandLogo = brandLogoBytes;
+        composeArgs.brandLogoBox = { x: 540, y: 675, w: 400, h: 400 };
+      }
+
+      const composed = await composeFromTemplate(composeArgs as Parameters<typeof composeFromTemplate>[0]);
+      const { error: finalErr } = await supabase.storage.from("generated-content")
+        .upload(finalPath, new Blob([composed], { type: "image/png" }), { upsert: true, contentType: "image/png" });
+      if (finalErr) throw finalErr;
+      // promove a alternativa a ilustração corrente do slide (sobrescreve) e limpa a alternativa
+      const { error: promoteErr } = await supabase.storage.from("generated-content")
+        .upload(illuPath, new Blob([altBytes], { type: "image/png" }), { upsert: true, contentType: "image/png" });
+      if (promoteErr) throw promoteErr;
+      await supabase.storage.from("generated-content").remove([altPath]).catch(() => {});
+
+      const { data: newSigned } = await supabase.storage
+        .from("generated-content").createSignedUrl(finalPath, 60 * 60 * 24 * 7);
+      logStep(modePrefix, `slide ${slot} recomposto`, undefined, ` bytes=${composed.length}`);
+      return jsonOk({ filename: `02-carrossel-${slot}-4x5.png`, url: newSigned?.signedUrl ?? null });
+    }
+    // ============= FIM SUBSTITUIÇÃO =============
+
+
 
     // ============= CONTINUATION MODES (phase2a / phase2c / phase2b) =============
     // Cada uma roda em sua própria invocação para evitar WORKER_RESOURCE_LIMIT
@@ -159,19 +314,26 @@ Deno.serve(async (req) => {
         return _fallbackIllu;
       }
       async function illustrationFor(promptIndex: number, prefix: string): Promise<Uint8Array> {
+        let bytes: Uint8Array | null = null;
         const prompt = cache!.carousel_prompts?.[promptIndex];
         if (prompt) {
           try {
             const tImg = Date.now();
-            const bytes = await generateImage(buildImagePrompt(prompt, imageStyle));
+            bytes = await generateImage(buildImagePrompt(prompt, imageStyle));
             logStep(prefix, "ilustração própria gerada", tImg, ` bytes=${bytes.length}`);
-            return bytes;
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
             logStep(prefix, `ilustração própria FALHOU, usando a do blog (${msg})`);
           }
         }
-        return await loadFallbackIllu();
+        if (!bytes) bytes = await loadFallbackIllu();
+        // Persiste a ilustração CRUA deste carrossel (base para substituição futura)
+        try {
+          await uploadPng(`${folder}/_illu_carousel${promptIndex + 1}.png`, bytes, `${prefix} [persist-illu]`);
+        } catch (e) {
+          console.error(`${prefix} falha ao persistir ilustração crua:`, e instanceof Error ? e.message : String(e));
+        }
+        return bytes;
       }
 
       async function uploadPng(path: string, bytes: Uint8Array, prefix: string) {
@@ -670,6 +832,12 @@ Deno.serve(async (req) => {
             logStep(prefix, `ilustração própria FALHOU, usando a do blog (${msg})`);
             c1Illu = illuBytes;
           }
+        }
+        // Persiste a ilustração CRUA do carrossel-1 (base para substituição futura)
+        try {
+          await uploadPng(`${folder}/_illu_carousel1.png`, c1Illu, `${prefix} [persist-illu]`);
+        } catch (e) {
+          console.error(`${prefix} falha ao persistir ilustração crua:`, e instanceof Error ? e.message : String(e));
         }
         logStep(prefix, "compor imagem final");
         const tCompose = Date.now();
