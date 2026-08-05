@@ -1,84 +1,109 @@
-# Substituir ilustração dos carrosséis na tela /success
+# Substituição de ilustrações (/success) + "Baixar tudo" no histórico
 
-Permitir que o usuário gere uma ilustração alternativa (com instrução própria) para cada um dos 4 carrosséis e, após comparar e confirmar, recompor **somente** aquela imagem final — mantendo textos, template, posições, cores e dimensões.
+Duas etapas independentes:
+
+- **Etapa A** — substituir a ilustração de cada carrossel, disponível **somente** na tela da geração atual (`/success`).
+- **Etapa B** — no histórico (Preferências), trocar a reabertura de `/success` por um botão **"Baixar tudo"** (pacote único), tornando conteúdos antigos somente-leitura.
 
 ## 1. Como funciona hoje (verificado no código)
 
-Pipeline em `supabase/functions/generate-content/index.ts`, em fases (`phase2` → `phase2a` → `phase2c` → `phase2b`):
+**Geração** — `supabase/functions/generate-content/index.ts`, em fases (`phase2` → `phase2a` → `phase2c` → `phase2b`):
 
-- Cada carrossel recebe uma ilustração própria gerada pelo modelo de imagem (`google/gemini-2.5-flash-image`) a partir de `carousel_image_prompts[0..3]`, passando por `buildImagePrompt(prompt, imageStyle)`. Quando essa geração falha, o carrossel cai no fallback e reutiliza a ilustração do blog.
-- A composição final é feita por `composeFromTemplate({ layoutKey, illustration, texts, brandLogo... })` em `compose-blog-topo.ts`, usando os layouts fixos (`style1_carousel1..4` / `style2_...`).
-- O resultado é gravado em `generated-content/{user_id}/{interaction_id}/02-carrossel-N-4x5.png` e registrado em `interaction_files`.
-- `interactions.metadata.composition_cache` guarda: `layoutStyle`, `blog_title`, `blog_subtitle`, `slide2`, `s3p1`, `s3p2`, `slide4Sources`, `carousel_prompts[]`, `illustration_path`.
-- O **estilo gráfico** escolhido pelo usuário é lido de `preferences.communication_style` (nome de coluna legado mantido por compatibilidade de banco) e traduzido pelo mapa `IMAGE_STYLES` de `prompts.ts` em uma descrição visual — Fotografia realista / Ilustração 3D / Desenho manual. Não existe mais "estilo de comunicação" no produto; essa coluna hoje representa exclusivamente o estilo gráfico, e o valor já é copiado para `metadata.preferences`.
+- Cada carrossel gera ilustração própria (`google/gemini-2.5-flash-image`) a partir de `carousel_image_prompts[0..3]` via `buildImagePrompt(prompt, imageStyle)`. Se falhar, cai no fallback e reutiliza a ilustração do blog.
+- A composição final usa `composeFromTemplate({ layoutKey, illustration, texts, brandLogo... })` (`compose-blog-topo.ts`) com layouts fixos (`style1_carousel1..4` / `style2_...`).
+- Saída: `generated-content/{user_id}/{interaction_id}/02-carrossel-N-4x5.png`, registrada em `interaction_files`.
+- `interactions.metadata.composition_cache` guarda `layoutStyle`, `blog_title`, `blog_subtitle`, `slide2`, `s3p1`, `s3p2`, `slide4Sources`, `carousel_prompts[]`, `illustration_path`.
+- **Estilo gráfico:** lido de `preferences.communication_style` (nome de coluna legado; hoje representa exclusivamente o estilo gráfico) e traduzido por `IMAGE_STYLES` em `prompts.ts` — Fotografia realista / Ilustração 3D / Desenho manual. O valor é copiado para `metadata.preferences`.
+- **As ilustrações cruas dos carrosséis não são salvas.** Só existe `_illu.png` (do blog), apagada ao fim de `phase2b`.
 
-Dois pontos críticos:
+**Fluxos que abrem `/success` hoje (dois):**
 
-1. **As ilustrações cruas dos carrosséis não são salvas.** Só existe `_illu.png` (ilustração do blog), que é apagada no fim de `phase2b`. Ou seja, hoje não há como mostrar "a ilustração atual" nem recompor sem regenerar.
-2. Todo o resto necessário (textos, estilo, layout) **já está persistido** em `composition_cache` / `metadata.preferences`, então a recomposição isolada é viável sem tocar no pipeline de texto.
+1. `src/routes/processing.tsx:80-82` — após a geração, grava `sessionStorage["gpa-links-{id}"]` e navega para `/success?id=...`. **Fluxo legítimo.**
+2. `src/routes/preferences.tsx:149-176` (`openDownloads`) — para conteúdos antigos, gera signed URLs, grava o mesmo `sessionStorage` e navega para `/success?id=...`. **É este o direcionamento a remover.**
 
-Front-end: `src/routes/success.tsx` lista arquivos via `interaction_files` + signed URLs, com cache em `sessionStorage`.
+`/success` só valida `id` na search; qualquer URL colada com um `id` válido do próprio usuário abre a tela.
 
-## 2. O que será alterado
+**ZIP:** não existe hoje. Nenhum arquivo `.zip` é gerado ou armazenado; `interaction_files` só contém docs e PNGs finais. Não há dependência de zip no projeto.
 
-**Backend (nova edge function `replace-illustration`)** — nenhuma alteração no fluxo de geração existente, exceto persistir as ilustrações de carrossel:
-
-- `POST { interactionId, target: "carousel1|2|3|4", instruction }` → gera ilustração alternativa, grava em caminho fixo `_alt/carousel{N}.png` (sobrescrevendo qualquer tentativa anterior) e devolve signed URL. Não toca na imagem final.
-- `POST { interactionId, target, action: "confirm" }` → baixa a alternativa, recompõe **apenas** aquele `02-carrossel-N-4x5.png` com `composeFromTemplate` usando exatamente os mesmos `layoutKey`/`texts`/`brandLogo` do cache, faz upsert no **mesmo `storage_path`**, sobrescreve `_illu_carousel{N}.png`, apaga a alternativa e devolve nova signed URL.
-- `POST { interactionId, target, action: "discard" }` → apaga a alternativa temporária.
-- Autorização: verifica que `interaction.user_id` é o chamador (token do usuário), nunca aceita caminho arbitrário de storage.
+## 2. Etapa A — Substituir ilustração (somente geração atual)
 
 **Pipeline (`index.ts`) — mudança mínima e aditiva:**
 
-- Cada carrossel passa a salvar em seu próprio arquivo a ilustração **efetivamente usada** na composição: `_illu_carousel1.png` … `_illu_carousel4.png`.
-- Se um carrossel cair no fallback (ilustração do blog), grava-se uma **cópia** desses mesmos bytes no arquivo corrente daquele carrossel. O `_illu.png` do blog nunca é usado diretamente como arquivo corrente do carrossel 1.
-- **Nada muda no ciclo de vida do `_illu.png`** — ele continua sendo criado e apagado exatamente como hoje.
-- Registrar os caminhos em `composition_cache.carousel_illustration_paths`.
-- Nenhuma mudança em prompts de texto, layouts, templates ou ordem de fases.
+- Cada carrossel salva a ilustração **efetivamente usada** em `_illu_carousel1.png` … `_illu_carousel4.png`. Em caso de fallback, grava-se uma **cópia** dos bytes usados; o `_illu.png` do blog nunca é usado diretamente como arquivo corrente do carrossel 1.
+- O ciclo de vida do `_illu.png` permanece inalterado.
+- Caminhos registrados em `composition_cache.carousel_illustration_paths`.
+- Esses arquivos **não** entram em `interaction_files` (são internos).
 
-**Front-end (`src/routes/success.tsx` + novos componentes):**
+**Nova edge function `replace-illustration`:**
 
-- `ReplaceIllustrationButton` (ícone `RefreshCw`, tooltip "Substituir ilustração") ao lado do Baixar, exibido só para os 4 nomes de carrossel.
-- `InstructionDialog`: título com o nome da imagem, texto de orientação, textarea, botão "Gerar alternativa" com spinner e botão desabilitado durante a chamada, X para fechar.
-- `CompareDialog`: **ilustração atual isolada** x **ilustração alternativa isolada** (nunca a imagem final composta), rótulos "Atual"/"Alternativa", botões "Substituir ilustração" e "Gerar novamente" (volta ao dialog de instrução preservando o texto), X para fechar (descarta).
-- Ao confirmar: atualiza o item na lista com a nova signed URL + cache-buster, regrava `sessionStorage`, fecha o modal.
-- O botão **"Baixar tudo" não faz parte deste trabalho** (não existe hoje na tela). Como a substituição reescreve o mesmo `storage_path`, uma futura funcionalidade de download conjunto pega a versão nova automaticamente.
+- `POST { interactionId, target: "carousel1|2|3|4", instruction }` → gera alternativa em `_alt/carousel{N}.png` (caminho fixo, sobrescreve tentativa anterior) e devolve signed URL. Não toca na imagem final.
+- `POST { ..., action: "confirm" }` → recompõe **apenas** aquele `02-carrossel-N-4x5.png` com `composeFromTemplate` usando os mesmos `layoutKey`/textos/marca do cache, faz upsert no **mesmo `storage_path`**, sobrescreve `_illu_carousel{N}.png`, apaga a alternativa e devolve nova signed URL.
+- `POST { ..., action: "discard" }` → apaga a alternativa.
+- Autorização: confere que `interaction.user_id` é o chamador; nunca aceita caminho arbitrário de storage.
+- Prompt da alternativa: `buildImagePrompt(carousel_prompts[N-1], IMAGE_STYLES[estiloGráficoDaInteração])`, com o estilo lido de `metadata.preferences` (fallback: preferências atuais). A instrução do usuário entra como bloco adicional ("ajuste solicitado"), sem substituir a base nem o prefixo de estilo.
 
-## 3. Detalhes técnicos
+**Higiene de storage (regra fixa):**
 
-- **Identificação da ilustração por imagem:** chave `carousel1..4` → índice em `carousel_prompts`, arquivo `_illu_carousel{N}.png` e `layoutKey` correspondente ao `layoutStyle` do cache. Mapa único compartilhado no backend.
-- **Preservação do estilo gráfico:** o prompt da alternativa segue exatamente a regra da geração original — `buildImagePrompt(carousel_prompts[N-1], IMAGE_STYLES[estiloGráficoDaInteração])`, com o estilo lido de `metadata.preferences` (fallback: preferências atuais do usuário). A instrução do usuário entra como bloco adicional ("ajuste solicitado"), sem substituir a descrição base nem o prefixo de estilo.
-- **Armazenamento e higiene de storage (regra fixa):**
-  - Uma única ilustração corrente por carrossel: `_illu_carousel{N}.png`, sempre sobrescrita na confirmação. Nunca se acumulam versões.
-  - Uma única alternativa viva por carrossel: `_alt/carousel{N}.png`, caminho fixo. Gerar nova alternativa sobrescreve a anterior, então uma tentativa recusada nunca sobra.
-  - Na confirmação, a alternativa vira a ilustração corrente e o arquivo em `_alt/` é removido em seguida.
-  - Fechar qualquer modal sem confirmar dispara a ação `discard` (best-effort, não bloqueia o fechamento).
-  - Limpeza automática de órfãs (queda de conexão, aba fechada, erro): a cada chamada da função para uma interação, ela lista `_alt/` daquela pasta e remove o que não estiver em uso ou tiver mais de 1 hora.
-  - Alternativas nunca entram em `interaction_files`, portanto não aparecem na lista nem em downloads.
-- **Recomposição:** reusa `composeFromTemplate` com os mesmos parâmetros — nenhuma coordenada, fonte ou cor é recalculada. Carrossel 4 recarrega a marca (logo do usuário ou placeholder) exatamente como em `phase2b`.
-- **Estados de UI:** ocioso, gerando (spinner + botão travado), erro com mensagem e opção de tentar de novo, comparando, aplicando, sucesso (toast), cancelado (descarta).
+- Uma ilustração corrente por carrossel, sempre sobrescrita na confirmação — sem versões acumuladas.
+- Uma alternativa viva por carrossel, em caminho fixo; recusada nunca sobra.
+- Fechar modal sem confirmar dispara `discard` (best-effort).
+- A cada chamada, a função lista `_alt/` da pasta e remove órfãs com mais de 1 hora (queda de conexão, aba fechada, erro).
+- Alternativas e ilustrações internas nunca entram em `interaction_files`.
+
+**UI (`src/routes/success.tsx` + novos componentes):**
+
+- `ReplaceIllustrationButton` (`RefreshCw`, "Substituir ilustração") ao lado do Baixar, só nos 4 nomes de carrossel.
+- `InstructionDialog`: orientação + textarea + "Gerar alternativa" (spinner, botão travado).
+- `CompareDialog`: **ilustração atual isolada** x **alternativa isolada** (nunca a imagem final composta), com "Substituir ilustração" e "Gerar novamente" (preserva o texto digitado). Fechar descarta.
+- Ao confirmar: nova signed URL + cache-buster no item, regrava `sessionStorage`, toast de sucesso.
+- Se a interação não tiver `_illu_carousel{N}.png` (conteúdo anterior à implementação), o botão fica **desabilitado** com aviso. Não se regenera a ilustração antiga.
+
+## 3. Etapa B — "Baixar tudo" no histórico e fim da reabertura de /success
+
+**Preferências (`src/routes/preferences.tsx`):**
+
+- Remover `openDownloads` e o `navigate({ to: "/success" })`. Cada item do histórico passa a ter apenas **"Baixar tudo"**, com estado de carregamento por interação.
+- O botão chama a nova função de empacotamento e dispara o download do ZIP (`gpa-conteudo-{data}.zip`), sem navegar para outra tela.
+- Nenhuma prévia individual de imagem, nenhuma ação de geração ou substituição no histórico.
+
+**Empacotamento — criado sob demanda, no clique:**
+
+- Nada de ZIP pré-armazenado: evita duplicar storage e ficar desatualizado quando uma ilustração é substituída. O pacote é montado na hora, a partir do estado atual dos arquivos.
+- Nova edge function `download-bundle` (`POST { interactionId }`): valida o dono, lê `interaction_files` daquela interação, baixa cada `storage_path` do bucket, monta o ZIP em memória e devolve o binário (ou uma signed URL de um objeto temporário, se o tamanho exigir).
+- **Quais arquivos entram:** exclusivamente os registrados em `interaction_files`. Isso já exclui por construção `_illu.png`, `_illu_carousel{N}.png` e tudo em `_alt/`, que nunca são registrados.
+- Filtro adicional de segurança, espelhando a UI: ignorar `dicas.txt` e qualquer nome iniciado por `_` ou sob `_alt/`.
+- Se o ZIP for gravado temporariamente no bucket, é apagado logo após gerar a signed URL curta (ou coletado pela mesma rotina de limpeza de órfãos).
+
+**Acesso a `/success` — restringir à geração atual:**
+
+- `/success` só renderiza quando houver evidência de geração recente **daquela** interação: além do `id`, exigir um marcador gravado por `processing.tsx` no momento da conclusão (`sessionStorage["gpa-fresh-{id}"]` com timestamp), válido por uma janela curta e apenas naquela aba.
+- Sem esse marcador (URL colada, link antigo, nova sessão), a tela mostra um aviso curto — "Este conteúdo já foi concluído; baixe-o pelo histórico" — com link para Preferências, e o botão "Substituir ilustração" nunca aparece.
+- Como o marcador é o mesmo gate usado para habilitar a substituição, `replace-illustration` também confere no servidor que a interação está dentro da janela recente (ex.: `interactions.updated_at`), para não depender só do cliente.
 
 ## 4. Riscos e mitigação
 
-- **Interações antigas** não têm `_illu_carousel{N}.png`: o botão "Substituir ilustração" fica **desabilitado**, com aviso de que o recurso está disponível apenas para conteúdos gerados após esta implementação. Não se regenera a ilustração antiga (ela poderia divergir da que foi realmente usada) nem se compara a imagem final composta com uma ilustração isolada.
-- **Limite de CPU/memória da edge function:** uma única composição por invocação, igual às fases atuais.
-- **Regressão no pipeline:** a mudança em `index.ts` é apenas gravação extra das ilustrações usadas; o caminho de texto, composição e o ciclo do `_illu.png` permanecem intactos.
-- **Concorrência:** um pedido por imagem por vez, garantido no front pelo estado de carregamento.
+- **Interações antigas** sem ilustrações persistidas: botão desabilitado + aviso; nada é regenerado nem comparado contra a imagem composta.
+- **Tamanho do ZIP / limites da edge function:** poucos arquivos por interação (docs + ~6 PNGs). Se o limite de memória apertar, cair para a variante "grava ZIP temporário e devolve signed URL".
+- **Perda de acesso ao histórico:** a Etapa B remove uma rota de visualização; por isso o "Baixar tudo" precisa estar funcionando antes de remover `openDownloads` (ordem da sequência abaixo).
+- **Falso negativo no gate de /success:** recarregar a página logo após gerar deve continuar funcionando — por isso o marcador fica em `sessionStorage` (sobrevive a reload na mesma aba) e não em memória.
+- **Regressão no pipeline:** a mudança em `index.ts` é apenas gravação extra; texto, composição e o ciclo do `_illu.png` permanecem intactos.
 
 ## 5. Sequência de implementação
 
-1. Persistir a ilustração efetivamente usada por cada carrossel em `_illu_carousel{N}.png` (inclusive nos casos de fallback) e registrar os caminhos no `composition_cache`.
+**Etapa A**
+1. Persistir a ilustração usada por carrossel em `_illu_carousel{N}.png` (inclusive fallback) e registrar caminhos no `composition_cache`.
 2. Criar `replace-illustration` com a ação "gerar alternativa" e testá-la isoladamente.
-3. Adicionar a ação "confirmar" (recomposição + upsert no mesmo `storage_path`) e comparar o PNG resultante com o original para confirmar layout idêntico.
-4. UI: botão (com estado desabilitado para interações antigas) + modal de instrução.
-5. UI: modal de comparação entre ilustrações isoladas, confirmação, "gerar novamente" e atualização da prévia/downloads.
-6. Tratamento de erros, estados de carga e teste de ponta a ponta nos 4 carrosséis.
+3. Adicionar "confirmar" (recomposição + upsert no mesmo `storage_path`) e comparar o PNG resultante com o original.
+4. UI: botão (desabilitado em interações antigas) + modal de instrução.
+5. UI: modal de comparação entre ilustrações isoladas, confirmação e atualização da prévia/download.
+
+**Etapa B**
+6. Criar `download-bundle` (ZIP sob demanda a partir de `interaction_files`) e validar o conteúdo do pacote.
+7. Trocar o botão do histórico por "Baixar tudo" e remover `openDownloads`/navegação para `/success`.
+8. Adicionar o gate de "geração atual" em `/success` (marcador de sessão + verificação no servidor) e o aviso para acessos fora da janela.
+9. Testes de ponta a ponta: geração nova → substituição nos 4 carrosséis → histórico → "Baixar tudo" refletindo a imagem substituída.
 
 ## 6. Já viável x depende de mudanças
 
-- **Já viável com a estrutura atual:** toda a UI, a recomposição (o cache de textos e layout já existe), a geração de alternativa e o armazenamento temporário no bucket existente.
-- **Depende de alteração:** persistir as ilustrações usadas por carrossel (`index.ts` + `composition_cache`) e a nova edge function. **Não é necessária** nenhuma migração de banco nem novo bucket.
-
-## 7. Ponto em aberto
-
-- Quer limite de tentativas de geração alternativa por imagem (custo de API), ou ilimitado?
+- **Já viável:** toda a UI, a recomposição (cache de textos/layout já existe), a geração da alternativa e o armazenamento temporário no bucket atual.
+- **Depende de alteração:** persistir ilustrações por carrossel, as duas novas edge functions e o gate de `/success`. **Não é necessária** migração de banco nem novo bucket.
