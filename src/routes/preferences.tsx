@@ -349,14 +349,14 @@ function Preferences() {
                     size="sm"
                     variant="outline"
                     disabled={it.status !== "done" || downloading === it.id}
-                    onClick={() => openDownloads(it.id)}
+                    onClick={() => downloadAll(it.id)}
                   >
                     {downloading === it.id ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
                     ) : (
                       <Download className="h-3 w-3" />
                     )}
-                    Baixar arquivos
+                    Baixar tudo (.zip)
                   </Button>
                 </li>
               ))}
