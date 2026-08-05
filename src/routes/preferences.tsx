@@ -146,7 +146,9 @@ function Preferences() {
     }
   };
 
-  const openDownloads = async (id: string) => {
+  // Histórico: gera um ZIP sob demanda com todos os arquivos da interação.
+  // Conteúdos antigos não abrem mais a tela /success (exclusiva da geração atual).
+  const downloadAll = async (id: string) => {
     if (!user) return;
     setDownloading(id);
     try {
@@ -160,18 +162,30 @@ function Preferences() {
         toast.error("Nenhum arquivo encontrado para esta interação.");
         return;
       }
-      const links: { name: string; url: string }[] = [];
+      const entries: Record<string, Uint8Array> = {};
       for (const f of filesList) {
-        const { data: signed, error: sErr } = await supabase.storage
+        if (/(^|\/)dicas\.txt$/i.test(f.filename)) continue;
+        const { data: blob } = await supabase.storage
           .from("generated-content")
-          .createSignedUrl(f.storage_path, 60 * 60 * 24 * 7);
-        if (sErr) throw sErr;
-        if (signed?.signedUrl) links.push({ name: f.filename, url: signed.signedUrl });
+          .download(f.storage_path);
+        if (!blob) continue;
+        entries[f.filename] = new Uint8Array(await blob.arrayBuffer());
       }
-      sessionStorage.setItem(`gpa-links-${id}`, JSON.stringify(links));
-      navigate({ to: "/success", search: { id } });
+      if (Object.keys(entries).length === 0) {
+        toast.error("Não foi possível baixar os arquivos desta interação.");
+        return;
+      }
+      const zipped = zipSync(entries, { level: 6 });
+      const url = URL.createObjectURL(new Blob([zipped], { type: "application/zip" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `conteudo-${id.slice(0, 8)}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Falha ao gerar links");
+      toast.error(err instanceof Error ? err.message : "Falha ao preparar o download");
     } finally {
       setDownloading(null);
     }
