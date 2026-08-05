@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, FileText, Image as ImageIcon, Download, Loader2 } from "lucide-react";
 import { TextTipsDialog, ImageTipsDialog } from "@/components/usage-tips";
+import { ReplaceIllustrationDialog } from "@/components/replace-illustration";
 
 type LinkItem = { name: string; url: string };
 
@@ -24,12 +25,28 @@ function isHiddenFile(name: string) {
   return /(^|\/)dicas\.txt$/i.test(name.trim());
 }
 
+// Slide do carrossel (1-4) a partir do nome do arquivo
+function carouselSlot(name: string): number | null {
+  const m = /^02-carrossel-([1-4])-4x5\.png$/i.exec(name.trim());
+  return m ? Number(m[1]) : null;
+}
 
 function Success() {
   const { id } = Route.useSearch();
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Esta tela é exclusiva da geração atual (marcador criado ao concluir o processamento)
+  const [isFresh, setIsFresh] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    try {
+      setIsFresh(!!id && sessionStorage.getItem(`gpa-fresh-${id}`) === "1");
+    } catch {
+      setIsFresh(false);
+    }
+  }, [id]);
+
 
   useEffect(() => {
     if (!id) {
