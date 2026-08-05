@@ -101,8 +101,12 @@ Duas etapas independentes:
 **Etapa B**
 6. Criar `download-bundle` (ZIP sob demanda a partir de `interaction_files`) e validar o conteúdo do pacote.
 7. Trocar o botão do histórico por "Baixar tudo" e remover `openDownloads`/navegação para `/success`.
-8. Adicionar o gate de "geração atual" em `/success` (marcador de sessão + verificação no servidor) e o aviso para acessos fora da janela.
-9. Testes de ponta a ponta: geração nova → substituição nos 4 carrosséis → histórico → "Baixar tudo" refletindo a imagem substituída.
+8. Adicionar o gate de "geração atual" em `/success` (marcador `gpa-fresh-{id}` gravado por `processing.tsx`) e o aviso para acessos fora desse contexto.
+9. Testes de ponta a ponta: geração nova → substituição nos 4 carrosséis → downloads individuais → histórico → "Baixar tudo" refletindo a imagem substituída.
+
+**Publicação**
+
+As Etapas A e B são desenvolvidas e testadas separadamente, mas **a publicação acontece uma única vez, ao final**. A Etapa A não é publicada isoladamente. Só publicar depois de validar em conjunto: substituição de ilustrações na geração atual, persistência das ilustrações isoladas, gate da `/success` pelo marcador, remoção da reabertura de conteúdos antigos, botão "Baixar tudo", ZIP correto, downloads individuais e pelo histórico, e o arquivo oficial atualizado após uma substituição.
 
 ## 6. Já viável x depende de mudanças
 
