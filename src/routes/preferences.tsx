@@ -14,6 +14,7 @@ import layout1 from "@/assets/templates/template_estilo1.png";
 import layout2 from "@/assets/templates/template_estilo2.png";
 import placeholderLogo from "@/assets/placeholder_marca_projeto.png";
 import { resizeLogoTo400 } from "@/lib/resize-logo";
+import { zipSync } from "fflate";
 
 const PROJECT_NAME_MAX = 35;
 
