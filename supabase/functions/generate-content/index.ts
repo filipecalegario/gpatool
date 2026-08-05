@@ -833,6 +833,12 @@ Deno.serve(async (req) => {
             c1Illu = illuBytes;
           }
         }
+        // Persiste a ilustração CRUA do carrossel-1 (base para substituição futura)
+        try {
+          await uploadPng(`${folder}/_illu_carousel1.png`, c1Illu, `${prefix} [persist-illu]`);
+        } catch (e) {
+          console.error(`${prefix} falha ao persistir ilustração crua:`, e instanceof Error ? e.message : String(e));
+        }
         logStep(prefix, "compor imagem final");
         const tCompose = Date.now();
       const layoutKey = layoutStyle === "style2" ? "style2_carousel1" : "style1_carousel1";
