@@ -26,7 +26,10 @@ type ImageMode =
   | "phase2"
   | "phase2a"
   | "phase2b"
-  | "phase2c";
+  | "phase2c"
+  | "replace-alt"
+  | "replace-confirm"
+  | "replace-discard";
 
 function resolveImageMode(value: unknown): ImageMode {
   let raw = typeof value === "string" ? value : Deno.env.get("GPA_IMAGE_MODE");
@@ -35,7 +38,10 @@ function resolveImageMode(value: unknown): ImageMode {
   if (raw === "fase2a") raw = "phase2a";
   if (raw === "fase2b") raw = "phase2b";
   if (raw === "fase2c") raw = "phase2c";
-  const valid: ImageMode[] = ["blog-only", "carousel1-only", "phase1", "phase2", "phase2a", "phase2b", "phase2c"];
+  const valid: ImageMode[] = [
+    "blog-only", "carousel1-only", "phase1", "phase2", "phase2a", "phase2b", "phase2c",
+    "replace-alt", "replace-confirm", "replace-discard",
+  ];
   return (valid as string[]).includes(raw as string) ? (raw as ImageMode) : "phase2";
 }
 
