@@ -76,16 +76,17 @@ Duas etapas independentes:
 
 **Acesso a `/success` — restringir à geração atual:**
 
-- `/success` só renderiza quando houver evidência de geração recente **daquela** interação: além do `id`, exigir um marcador gravado por `processing.tsx` no momento da conclusão (`sessionStorage["gpa-fresh-{id}"]` com timestamp), válido por uma janela curta e apenas naquela aba.
-- Sem esse marcador (URL colada, link antigo, nova sessão), a tela mostra um aviso curto — "Este conteúdo já foi concluído; baixe-o pelo histórico" — com link para Preferências, e o botão "Substituir ilustração" nunca aparece.
-- Como o marcador é o mesmo gate usado para habilitar a substituição, `replace-illustration` também confere no servidor que a interação está dentro da janela recente (ex.: `interactions.updated_at`), para não depender só do cliente.
+- `/success` só é a tela da geração atual quando existir o marcador `sessionStorage["gpa-fresh-{id}"]`, gravado por `processing.tsx` ao concluir a geração — controle de front-end, na própria aba.
+- Sem esse marcador (URL colada, link antigo, nova sessão), a tela mostra um aviso curto — "Este conteúdo já foi concluído; baixe-o pelo histórico" — com link para Preferências, e o botão "Substituir ilustração" não é exibido nem habilitado.
+- `replace-illustration` valida apenas que a interação pertence ao usuário autenticado. **Sem** verificação de janela por `interactions.updated_at` e **sem** token adicional: esse tipo de prazo bloquearia indevidamente quem permanece mais tempo na tela, recarrega a página, ou quando `updated_at` é alterado por outro processo.
 
 ## 4. Riscos e mitigação
 
 - **Interações antigas** sem ilustrações persistidas: botão desabilitado + aviso; nada é regenerado nem comparado contra a imagem composta.
 - **Tamanho do ZIP / limites da edge function:** poucos arquivos por interação (docs + ~6 PNGs). Se o limite de memória apertar, cair para a variante "grava ZIP temporário e devolve signed URL".
 - **Perda de acesso ao histórico:** a Etapa B remove uma rota de visualização; por isso o "Baixar tudo" precisa estar funcionando antes de remover `openDownloads` (ordem da sequência abaixo).
-- **Falso negativo no gate de /success:** recarregar a página logo após gerar deve continuar funcionando — por isso o marcador fica em `sessionStorage` (sobrevive a reload na mesma aba) e não em memória.
+- **Falso negativo no gate de /success:** recarregar a página ou demorar na tela deve continuar funcionando — o marcador fica em `sessionStorage` (sobrevive a reload na mesma aba), sem expiração por tempo e sem depender de datas do banco.
+- **Gate apenas no cliente:** aceito por decisão de projeto. A proteção real continua sendo a checagem de propriedade no servidor, que impede qualquer usuário de alterar arquivos de outra pessoa.
 - **Regressão no pipeline:** a mudança em `index.ts` é apenas gravação extra; texto, composição e o ciclo do `_illu.png` permanecem intactos.
 
 ## 5. Sequência de implementação
