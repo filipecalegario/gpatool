@@ -102,7 +102,7 @@ function Home() {
         paperPaths.push(path);
       }
 
-      navigate({ to: "/processing", search: { id: interaction.id, paths: paperPaths.join("|") } });
+      navigate({ to: "/processing", search: { id: interaction.id, paths: paperPaths.join("|"), imageMode: "phase2" } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao iniciar geração");
       setSubmitting(false);
