@@ -1,0 +1,1 @@
+- Generated text deliverables are real .docx built in supabase/functions/generate-content/docx.ts from the same plain-text strings; why: plain text named .doc showed broken accents in Word. Old .doc rows stay downloadable since UI uses stored filenames.

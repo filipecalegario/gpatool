@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { textToDocx, DOCX_MIME } from "./docx.ts";
 import { composeBlogTopo, composeFromTemplate } from "./compose-blog-topo.ts";
 import {
   AUDIENCE_LABEL,
@@ -501,9 +502,9 @@ Deno.serve(async (req) => {
         blogDoc: string; socialDoc: string; tipsDoc: string;
       } | undefined;
       if (docPack) {
-        const docs: [string, string, string][] = [
-          ["blog-mural.doc", docPack.blogDoc, "application/msword"],
-          ["redes-sociais.doc", docPack.socialDoc, "application/msword"],
+        const docs: [string, string | Uint8Array, string][] = [
+          ["blog-mural.docx", await textToDocx("blog", docPack.blogDoc), DOCX_MIME],
+          ["redes-sociais.docx", await textToDocx("social", docPack.socialDoc), DOCX_MIME],
           ["dicas.txt", docPack.tipsDoc, "text/plain"],
           ["metadata.json", JSON.stringify(meta, null, 2), "application/json"],
         ];
@@ -952,9 +953,9 @@ Deno.serve(async (req) => {
     };
 
     // Upload de docs
-    const docs: [string, string, string][] = [
-      ["blog-mural.doc", blogDoc, "application/msword"],
-      ["redes-sociais.doc", socialDoc, "application/msword"],
+    const docs: [string, string | Uint8Array, string][] = [
+      ["blog-mural.docx", await textToDocx("blog", blogDoc), DOCX_MIME],
+      ["redes-sociais.docx", await textToDocx("social", socialDoc), DOCX_MIME],
       ["dicas.txt", tipsDoc, "text/plain"],
       ["metadata.json", JSON.stringify(metadata, null, 2), "application/json"],
     ];

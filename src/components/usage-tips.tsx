@@ -17,11 +17,11 @@ const TEXT_TIPS = {
     "Antes de tudo, revise todo o texto gerado. A revisão humana é indispensável. O material gerado precisa ser validado e, se necessário, editado por um especialista, antes da divulgação.",
   items: [
     {
-      title: "No arquivo Blog-mural.doc:",
+      title: "No arquivo Blog-mural.docx:",
       body: "você encontrará um título principal; um título secundário; e o texto completo de um artigo gerado a partir das referências enviadas, para ser utilizado em Blogs / Murais, Artigos de LinkedIn e/ou Newsletter, com as fontes no formato ABNT.",
     },
     {
-      title: "No arquivo Redes-sociais.doc:",
+      title: "No arquivo Redes-sociais.docx:",
       body: "você encontrará um texto de post principal, para ser utilizado na descrição do post no feed do Instagram, Facebook e/ou LinkedIn, junto ao carrossel de imagens.",
     },
   ] satisfies Tip[],
